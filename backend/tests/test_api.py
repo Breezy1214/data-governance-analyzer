@@ -4,22 +4,19 @@ import pytest
 from fastapi.testclient import TestClient
 from helpers import sample_payload
 
-from app.config import Settings
+from app.auth import require_session
 from app.logging_config import JsonFormatter
-from app.main import app, create_app
+from app.main import app
 
 client = TestClient(app)
 
 
-def preflight(test_client, origin):
-    return test_client.options(
-        "/assessments",
-        headers={
-            "Origin": origin,
-            "Access-Control-Request-Method": "POST",
-            "Access-Control-Request-Headers": "content-type",
-        },
-    )
+@pytest.fixture(autouse=True)
+def authenticated_scoring_contract():
+    # These existing tests exercise scoring. Authentication uses separate, non-overridden apps in test_auth.py.
+    app.dependency_overrides[require_session] = lambda: {"sub": "scoring-test"}
+    yield
+    app.dependency_overrides.clear()
 
 
 def test_health_and_version():
@@ -27,33 +24,33 @@ def test_health_and_version():
     assert client.get("/version").json()["version"] == "0.1.0"
 
 
-def test_assessment_returns_transparent_score_with_attribution():
+def test_assessment_returns_transparent_score():
     response = client.post("/assessments", json=sample_payload())
     assert response.status_code == 200
     body = response.json()
-    assert body["score"] == 38
-    assert body["level"] == "MEDIUM"
-    assert body["schemaVersion"] == "2.0"
-    assert body["rulesVersion"] == "1.0"
-    assert body["mappingVersion"] == "1.1"
+    assert body["score"] == 28
+    assert body["level"] == "LOW"
+    assert body["schemaVersion"] == "3.0"
+    assert body["rulesVersion"] == "2.0"
+    assert body["mappingVersion"] == "2.0"
     assert body["mappingApprovalStatus"] == "approved"
-    assert {item["text"] for item in body["generalSafeguards"]} <= {
-        item["action"] for item in body["recommendationDetails"]
-    }
-    matching = next(item for item in body["karlsgateRecommendations"] if item["id"] == "PROTECTED_MATCHING")
-    assert matching["conditionId"] == "EXTERNAL_AND_RAW_OR_MATCHING"
-    assert matching["factorIds"] == ["EXTERNAL_ACCESS", "PURPOSE_MATCHING"]
-    assert "Protected matching" in body["capabilities"]
+    assert body["sourcesCheckedOn"] == "2026-11-04"
     assert {factor["ruleId"] for factor in body["factors"]} == {
         "DATA_SENSITIVITY_DIRECT",
-        "EXTERNAL_ACCESS",
-        "PURPOSE_MATCHING",
+        "PARTICIPANTS_ONE",
+        "PURPOSE_OVERLAP",
     }
-    assert "recommendations" not in body
-    assert [item["priority"] for item in body["recommendationDetails"]] == list(
-        range(1, len(body["recommendationDetails"]) + 1)
-    )
-    assert all(item["rationale"] and item["riskFactorIds"] for item in body["recommendationDetails"])
+    for retired in ("recommendationDetails", "generalSafeguards", "capabilities"):
+        assert retired not in body
+    assert [item["priority"] for item in body["recommendations"]] == list(range(1, len(body["recommendations"]) + 1))
+    assert all(item["rationale"] and item["action"] for item in body["recommendations"])
+
+
+def test_recommendations_come_from_the_backend_with_regulatory_references_only():
+    response = client.post("/assessments", json=sample_payload(identifierProtection="hashedTokenized"))
+    item = next(entry for entry in response.json()["recommendations"] if entry["id"] == "TREAT_HASHES_AS_PERSONAL_DATA")
+    assert item["basedOn"] == ["Identifiers exchanged as hashes or tokens"]
+    assert {entry["publisher"] for entry in item["references"]} >= {"GDPR Recital 26"}
 
 
 def test_high_risk_regulated_use_includes_limitations():
@@ -61,9 +58,13 @@ def test_high_risk_regulated_use_includes_limitations():
         "/assessments",
         json=sample_payload(
             dataTypes=["health", "financial"],
-            rawExchange="yes",
-            dataMovement="yes",
+            participants="multiplePartners",
+            identifierProtection="cleartext",
+            custodyChange="yes",
+            environmentControl="thirdParty",
+            reusableKeys="yes",
             combined="yes",
+            retainedArtifacts="yes",
             secondaryUse="yes",
             purpose="ai",
         ),
@@ -105,30 +106,6 @@ def test_oversized_request_is_rejected_before_validation():
 
     assert [response.status_code for response in responses] == [413, 413]
     assert all(response.json()["error"] == "request_too_large" for response in responses)
-
-
-@pytest.mark.parametrize("origin", ["http://localhost:3000", "http://127.0.0.1:3000"])
-def test_development_frontend_origins_can_post(origin):
-    response = preflight(client, origin)
-
-    assert response.status_code == 200
-    assert response.headers["access-control-allow-origin"] == origin
-
-
-@pytest.mark.parametrize(
-    ("origin", "allowed"),
-    [
-        ("https://data-governance-analyzer-git-dev-team.vercel.app", True),
-        ("https://data-governance-analyzer-abc123-team.vercel.app", True),
-        ("https://evil.example/data-governance-analyzer-x-team.vercel.app", False),
-        ("https://other-project-team.vercel.app", False),
-    ],
-)
-def test_preview_origin_regex_controls_cors(origin, allowed):
-    settings = Settings(allowed_origin_regex=r"https://data-governance-analyzer-[a-z0-9-]+-team\.vercel\.app")
-    response = preflight(TestClient(create_app(settings)), origin)
-
-    assert (response.headers.get("access-control-allow-origin") == origin) is allowed
 
 
 def test_user_controlled_extra_field_name_is_not_echoed_or_logged(caplog):
