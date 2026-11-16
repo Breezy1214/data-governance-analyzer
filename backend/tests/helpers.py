@@ -16,6 +16,7 @@ def sample_payload(**overrides):
         "retainedArtifacts": "no",
         "secondaryUse": "no",
         "regulations": ["none"],
+        "subjectLocations": ["other"],
         "identifierConsistency": "yes",
     }
     payload.update(overrides)

@@ -16,6 +16,7 @@ from app.scoring.models import (
     AssessmentResponse,
     RiskFactor,
 )
+from app.scoring.obligations import map_obligations
 from app.scoring.recommendations import map_recommendations
 from app.scoring.rules import RuleSet, get_ruleset
 
@@ -43,9 +44,11 @@ def score_assessment(
     mapped = map_recommendations(active_labels, ruleset.version)
 
     limitations = [lim.copy for lim in ruleset.limitations if lim.applies(request)]
+    obligations = map_obligations(request)
 
     return AssessmentResponse(
         **mapped.model_dump(),
+        **obligations.model_dump(),
         schemaVersion=SCHEMA_VERSION,
         rulesVersion=ruleset.version,
         score=score,

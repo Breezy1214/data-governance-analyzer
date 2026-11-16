@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-SCHEMA_VERSION = "3.0"
+SCHEMA_VERSION = "3.1"
 
 DataType = Literal["names", "emails", "phone", "postal", "device", "adId", "gov", "health", "financial"]
 Purpose = Literal["overlap", "enrichment", "healthResearch", "fraud", "advertising", "ai", "analytics", "other"]
@@ -14,6 +14,7 @@ Participants = Literal["internal", "onePartner", "multiplePartners"]
 IdentifierProtection = Literal["notExchanged", "cleartext", "hashedTokenized", "encryptedDecrypted", "cleanRoom", "notSure"]
 EnvironmentControl = Literal["own", "partner", "thirdParty", "notSure"]
 Regulation = Literal["gdpr", "hipaa", "ccpa", "none", "notSure"]
+SubjectLocation = Literal["euEea", "california", "otherUsStates", "other", "notSure"]
 YesNo = Literal["yes", "no"]
 YesNoUnsure = Literal["yes", "no", "notSure"]
 RiskLevel = Literal["LOW", "MEDIUM", "HIGH"]
@@ -29,7 +30,7 @@ class AssessmentRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    schemaVersion: Literal["3.0"] = SCHEMA_VERSION
+    schemaVersion: Literal["3.1"] = SCHEMA_VERSION
     dataTypes: list[DataType] = Field(min_length=1, max_length=9)
     purpose: Purpose
     participants: Participants
@@ -42,12 +43,21 @@ class AssessmentRequest(BaseModel):
     retainedArtifacts: YesNoUnsure
     secondaryUse: YesNo
     regulations: list[Regulation] = Field(min_length=1, max_length=5)
+    subjectLocations: list[SubjectLocation] = Field(min_length=1, max_length=5)
     identifierConsistency: YesNoUnsure
 
     @field_validator("dataTypes")
     @classmethod
     def data_types_must_be_unique(cls, value: list[DataType]) -> list[DataType]:
         _require_unique(value, "data types")
+        return value
+
+    @field_validator("subjectLocations")
+    @classmethod
+    def subject_locations_must_be_consistent(cls, value: list[SubjectLocation]) -> list[SubjectLocation]:
+        _require_unique(value, "subject locations")
+        if len(value) > 1 and "notSure" in value:
+            raise ValueError("'notSure' cannot be combined with other subject locations")
         return value
 
     @field_validator("regulations")
@@ -94,6 +104,13 @@ class RecommendationResult(BaseModel):
 
 class AssessmentResponse(RecommendationResult):
     """Deterministic scoring output with full attribution."""
+
+    # Populated from the obligations catalog; see app/scoring/obligations.py.
+    obligationsVersion: str = ""
+    obligationsCheckedOn: str = ""
+    obligationsDisclaimer: str = ""
+    requiredObligations: list = []
+    recommendedObligations: list = []
 
     schemaVersion: str
     rulesVersion: str
