@@ -22,7 +22,7 @@ password's SHA-1 hash leave the server.
 
 | Field | Purpose | Sent to API | Stored |
 | --- | --- | --- | --- |
-| `description` | Gives the person context and appears in their on-screen record and downloaded report. Not scored. | **No** | Draft only. **Never in the register** |
+| `description` | Gives the person context, appears in their on-screen record and downloaded report, and is read locally to draft answers. Not scored. | **No** | Draft only. **Never in the register** |
 | `dataTypes` | Data-sensitivity rules (`DATA_SENSITIVITY_*`), de-identification guidance, and HIPAA/PCI limitations | Yes | Draft; register |
 | `purpose` | `PURPOSE_*` rules and purpose-specific guidance | Yes | Draft; register |
 | `participants` | `PARTICIPANTS_*` rules and partner onboarding guidance | Yes | Draft; register |
@@ -40,6 +40,19 @@ password's SHA-1 hash leave the server.
 
 The API schema does not accept `description`; it remains exclusively in the browser for the on-screen record and local PDF report.
 The register enforces the same rule: a database check rejects any saved answers containing a `description` key.
+
+### Reading the description to draft answers
+
+The description is **analysed in the browser** to draft questionnaire answers (SCRUM-32). It is still never uploaded.
+
+`frontend/lib/prefill.ts` runs keyword and pattern rules over the description and any imported document text and proposes an answer for each question, with the span of text it was drawn from and a strength of **stated** (the wording says it) or **inferred** (drafted from what the description leaves out). There is no model and no provider: the rules are plain regular expressions, so the same text always drafts the same answers and the output can be asserted against a fixture corpus.
+
+- **Nothing is sent.** Drafting makes no network request. The description and imported text stay in React state and the redacted `sessionStorage` draft, exactly as before; the API schema still rejects a `description` key.
+- **A draft is not an answer.** Suggestions are held in separate state from the questionnaire. Accepting one copies the value into the answers; until then the question is unanswered. An unconfirmed suggestion therefore cannot be scored, because it is never in the answers that get submitted.
+- **Every draft shows its source**, so a person can see which sentence produced it rather than taking it on trust.
+- **The rules see the redacted text.** Screening runs first, so drafting reads the same description the rest of the app does.
+
+Accuracy is measured against `frontend/tests/fixtures/prefill-corpus.json`, which also records known gaps as explicit misses so a later fix is noticed rather than passing silently. Add a case whenever a miss or a false match is reported.
 
 ### Personal details in the description
 

@@ -290,6 +290,23 @@ textarea::placeholder { color: var(--muted); }
 .recommendation-references a { color: var(--brand); font-weight: 600; }
 .recommendation-references a:hover { color: var(--brand-hover); }
 .recommendation-why { margin-top: 10px; }
+/* Answers drafted from the description (SCRUM-32). Styled as a proposal, not a result:
+   nothing here has been applied to the questionnaire until the person accepts it. */
+.drafts { margin-bottom: 18px; }
+.draft-list { list-style: none; display: grid; gap: 12px; margin: 14px 0 0; padding: 0; }
+.draft-list > li { padding: 14px 16px; border-radius: 10px; border: 1px dashed var(--line); background: var(--paper); }
+.draft-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.draft-head h4 { margin: 0; font-size: 14px; font-weight: 600; }
+.draft-strength { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.draft-strong { background: var(--brand-soft); color: var(--brand); }
+.draft-weak { background: var(--warning-bg); color: var(--warning); }
+.draft-answer { margin: 6px 0 0; font-size: 15px; }
+.draft-evidence { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.draft-evidence mark { padding: 0 2px; border-radius: 3px; background: var(--brand-soft); color: var(--ink); font-weight: 600; }
+.draft-inferred { font-style: italic; }
+.draft-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.draft-actions button { padding: 6px 12px; font-size: 13px; }
+
 /* What-if simulator: the assessed score stays fixed beside the simulated one. Nothing here is saved. */
 .simulator { margin: 0 0 18px; padding: 16px 18px; }
 /* Pinned only where it leaves most of the screen for the list, and focused items scroll clear of it. */

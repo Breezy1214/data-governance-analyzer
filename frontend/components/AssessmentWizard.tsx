@@ -36,6 +36,8 @@ import {
   DocumentImportError,
   extractDocumentText,
 } from "@/lib/document-import";
+import { SuggestedAnswers } from "@/components/SuggestedAnswers";
+import { suggestAnswers, type PrefillField, type Suggestion } from "@/lib/prefill";
 import { IDLE_TIMEOUT_MS, Step, clearDraft, loadSession, purgeLegacyDrafts, reachableStep, saveDraft } from "@/lib/session";
 import { containsSensitiveData, redactSensitiveData } from "@/lib/sensitive-data";
 import { bindDraft } from "@/lib/auth-client";
@@ -192,6 +194,11 @@ export function AssessmentWizard({
   const [importStatus, setImportStatus] = useState<{ kind: "notice" | "error"; message: string } | null>(null);
   const [dragging, setDragging] = useState(false);
   const [confirmingReset, setConfirmingReset] = useState(false);
+  // Drafts from the description (SCRUM-32). Held apart from `input` on purpose: a draft
+  // only becomes an answer when the person accepts it, so an unconfirmed one cannot be
+  // scored. `resolvedDrafts` holds the fields they have accepted or waved away.
+  const [drafts, setDrafts] = useState<Suggestion[]>([]);
+  const [resolvedDrafts, setResolvedDrafts] = useState<ReadonlySet<string>>(new Set());
   const startOverButton = useRef<HTMLButtonElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const mainHeading = useRef<HTMLHeadingElement>(null);
@@ -227,6 +234,8 @@ export function AssessmentWizard({
     setReportError(null);
     setImportStatus(null);
     setConfirmingReset(false);
+    setDrafts([]);
+    setResolvedDrafts(new Set());
     if (keepDrafts) clearDraft();
   }, [cancelPendingWork, keepDrafts, initialInput]);
 
@@ -313,8 +322,37 @@ export function AssessmentWizard({
       return;
     }
     setError(null);
+    // Draft on the way into the questions, so the text is read once rather than on
+    // every keystroke. A sample scenario arrives already answered and needs no drafting.
+    if (nextStep === 1 && step === 0 && !sample) {
+      setDrafts(suggestAnswers(input.description));
+      setResolvedDrafts(new Set());
+    }
     setStep(nextStep);
     setMaxReached((current) => Math.max(current, nextStep));
+  };
+
+  const acceptDraft = (item: Suggestion) => {
+    update(item.field as keyof DraftInput, item.value as DraftInput[keyof DraftInput]);
+    setResolvedDrafts((current) => new Set(current).add(item.field));
+  };
+
+  const acceptDrafts = (items: Suggestion[]) => {
+    cancelPendingWork();
+    setInput((current) => {
+      const next = { ...current };
+      for (const item of items) Object.assign(next, { [item.field]: item.value });
+      return next;
+    });
+    setResolvedDrafts((current) => {
+      const next = new Set(current);
+      for (const item of items) next.add(item.field);
+      return next;
+    });
+  };
+
+  const dismissDraft = (field: PrefillField) => {
+    setResolvedDrafts((current) => new Set(current).add(field));
   };
 
   const prefill: Prefill = (answers, label) => {
@@ -591,6 +629,15 @@ export function AssessmentWizard({
               <h2 ref={mainHeading} tabIndex={-1}>How will the data be handled?</h2>
               <p className="lede">Answer based on the planned operating model—not the best-case outcome.</p>
               {sample && <p className="sample-note">Started from the sample “{sample}”. Change any answer, then select Assess risk.</p>}
+
+              <SuggestedAnswers
+                description={input.description}
+                suggestions={drafts}
+                resolved={resolvedDrafts}
+                onAccept={acceptDraft}
+                onAcceptAll={acceptDrafts}
+                onDismiss={dismissDraft}
+              />
 
               <div className="card">
                 <h3 className="card-title">The data</h3>
