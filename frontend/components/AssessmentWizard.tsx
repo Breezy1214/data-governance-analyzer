@@ -21,10 +21,13 @@ import {
   Purpose,
   REGULATION_LABELS,
   Regulation,
+  SUBJECT_LOCATION_LABELS,
   SavedVersion,
+  SubjectLocation,
   completeAnswers,
   requestAssessment,
   toggleRegulation,
+  toggleSubjectLocation,
   validateDescription,
   validateQuestions,
 } from "@/lib/assessment";
@@ -42,7 +45,7 @@ import { bindDraft } from "@/lib/auth-client";
 import { Brand, Icon, IconName } from "@/components/Icons";
 import { ConfirmPanel } from "@/components/ConfirmPanel";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { AssessmentRecord, RISK_BANDS, ScoreBreakdown } from "@/components/AssessmentResultView";
+import { AssessmentRecord, ObligationsView, RISK_BANDS, ScoreBreakdown } from "@/components/AssessmentResultView";
 import { SafeguardSimulator } from "@/components/SafeguardSimulator";
 import { SIMULATIONS_ENDPOINT, type SimulatedPlan } from "@/lib/simulation";
 
@@ -128,9 +131,12 @@ function statsFor(step: number, input: DraftInput, result: AssessmentResult | nu
   if (step === 0) return [...INTRO_STATS, ...privacyStats];
   if (step === 1) {
     const answers = CHOICE_FIELDS.map((field) => input[field]);
-    const answered = (input.purpose ? 1 : 0) + (input.dataTypes.length > 0 ? 1 : 0) + (input.regulations.length > 0 ? 1 : 0) + answers.filter(Boolean).length;
+    const answered = (input.purpose ? 1 : 0) + (input.dataTypes.length > 0 ? 1 : 0) + (input.regulations.length > 0 ? 1 : 0)
+      + (input.subjectLocations.length > 0 ? 1 : 0) + answers.filter(Boolean).length;
     const complete = validateQuestions(input) === null;
-    const unknowns = answers.filter((answer) => answer === "notSure").length + (input.regulations.includes("notSure") ? 1 : 0);
+    const unknowns = answers.filter((answer) => answer === "notSure").length
+      + (input.regulations.includes("notSure") ? 1 : 0)
+      + (input.subjectLocations.includes("notSure") ? 1 : 0);
     return [
       {
         title: "Questions answered",
@@ -631,6 +637,18 @@ export function AssessmentWizard({
                     ))}
                   </div>
                 </fieldset>
+                <fieldset className="question-block">
+                  <legend>{QUESTION_LABELS.subjectLocations}</legend>
+                  <p>
+                    Select every place that applies. This decides which legal assessments are listed with
+                    your result, and does not change the score.
+                  </p>
+                  <div className="choice-grid">
+                    {(Object.entries(SUBJECT_LOCATION_LABELS) as [SubjectLocation, string][]).map(([key, label]) => (
+                      <Choice key={key} selected={input.subjectLocations.includes(key)} onClick={() => update("subjectLocations", toggleSubjectLocation(input.subjectLocations, key))}>{label}</Choice>
+                    ))}
+                  </div>
+                </fieldset>
                 {renderChoice("identifierConsistency")}
               </div>
               {error && <p className="error" role="alert">{error}</p>}
@@ -655,6 +673,8 @@ export function AssessmentWizard({
               <h2 ref={mainHeading} tabIndex={-1}>Controls before approval.</h2>
               <p className="lede">Use this record to begin privacy, security, and business-owner review.</p>
               {scoredAnswers && <SafeguardSimulator input={scoredAnswers} result={result} endpoint={simulationEndpoint} onPlanChange={setSimulated} />}
+
+              <ObligationsView input={scoredAnswers ?? undefined} result={result} />
 
               {scoredAnswers && <AssessmentRecord input={scoredAnswers} result={result} />}
               {saveStatus}

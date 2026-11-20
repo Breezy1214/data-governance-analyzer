@@ -17,38 +17,24 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import BaseModel
+from app.scoring.models import (
+    AssessmentRequest,
+    Obligation,
+    ObligationResult,
+    ObligationSource,
+)
 
-from app.scoring.models import AssessmentRequest
+__all__ = [
+    "CATALOG_DIR",
+    "CURRENT_OBLIGATIONS_VERSION",
+    "Obligation",
+    "ObligationResult",
+    "ObligationSource",
+    "map_obligations",
+]
 
 CATALOG_DIR = Path(__file__).parent / "obligation_catalog"
 CURRENT_OBLIGATIONS_VERSION = "1.0"
-
-
-class ObligationSource(BaseModel):
-    publisher: str
-    title: str
-    url: str
-
-
-class Obligation(BaseModel):
-    """One documented assessment a jurisdiction requires or recommends."""
-
-    id: str
-    status: str
-    title: str
-    summary: str
-    whyItApplies: str
-    deadline: str
-    sources: list[ObligationSource]
-
-
-class ObligationResult(BaseModel):
-    obligationsVersion: str
-    obligationsCheckedOn: str
-    obligationsDisclaimer: str
-    requiredObligations: list[Obligation]
-    recommendedObligations: list[Obligation]
 
 
 @lru_cache(maxsize=4)

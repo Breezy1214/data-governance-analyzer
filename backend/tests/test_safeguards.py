@@ -169,5 +169,7 @@ def test_frontend_fixture_matches_the_backend():
     request = AssessmentRequest(**SCENARIOS[fixture["scenario"]])
     assert fixture["simulation"] == simulate(request).model_dump(mode="json")
     scored = score_assessment(request).model_dump(mode="json")
-    for key in ("score", "level", "factors", "recommendations", "rulesVersion", "mappingVersion"):
-        assert fixture["result"][key] == scored[key]
+    for key in ("score", "level", "factors", "recommendations", "rulesVersion", "mappingVersion",
+                "schemaVersion", "obligationsVersion", "obligationsCheckedOn", "obligationsDisclaimer",
+                "requiredObligations", "recommendedObligations"):
+        assert fixture["result"][key] == scored[key], key

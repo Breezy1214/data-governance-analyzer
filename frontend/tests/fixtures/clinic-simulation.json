@@ -119,7 +119,7 @@
     "references": []
    }
   ],
-  "schemaVersion": "3.0",
+  "schemaVersion": "3.1",
   "rulesVersion": "2.0",
   "score": 86,
   "level": "HIGH",
@@ -172,7 +172,33 @@
    "HIPAA applicability and required agreements need specialist review; this tool does not determine compliance."
   ],
   "assessedAt": "2026-11-16T10:00:00+00:00",
-  "apiVersion": "0.1.0"
+  "apiVersion": "0.1.0",
+  "obligationsVersion": "1.0",
+  "obligationsCheckedOn": "2026-11-13",
+  "obligationsDisclaimer": "Guidance only, not legal advice. Whether an obligation applies depends on facts this tool does not collect, including your role, scale, and contracts. Confirm with your privacy or legal team.",
+  "requiredObligations": [
+   {
+    "id": "US_STATE_DPA",
+    "status": "required",
+    "title": "State data protection assessment (US state privacy laws)",
+    "summary": "Most US state comprehensive privacy laws require a documented data protection assessment for processing that presents a heightened risk of harm, which these laws define to include targeted advertising, the sale of personal data, certain profiling, and the processing of sensitive data. Virginia and Connecticut are cited here as representative; requirements and definitions vary by state.",
+    "whyItApplies": "Subjects are in US states other than California and this use case involves advertising, enrichment, or sensitive data.",
+    "deadline": "Before the processing begins. Assessments must be produced to the state attorney general on request.",
+    "sources": [
+     {
+      "publisher": "Virginia General Assembly",
+      "title": "Code of Virginia, Title 59.1, Chapter 53 - Consumer Data Protection Act",
+      "url": "https://law.lis.virginia.gov/vacodefull/title59.1/chapter53/"
+     },
+     {
+      "publisher": "Connecticut General Assembly",
+      "title": "Public Act 22-15 - An Act Concerning Personal Data Privacy and Online Monitoring",
+      "url": "https://www.cga.ct.gov/2022/ACT/PA/PDF/2022PA-00015-R00SB-00006-PA.PDF"
+     }
+    ]
+   }
+  ],
+  "recommendedObligations": []
  },
  "simulation": {
   "rulesVersion": "2.0",

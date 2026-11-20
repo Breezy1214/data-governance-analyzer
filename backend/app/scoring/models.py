@@ -30,7 +30,9 @@ class AssessmentRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    schemaVersion: Literal["3.1"] = SCHEMA_VERSION
+    # 3.0 payloads stay valid: subjectLocations was added in 3.1 and defaults to
+    # "notSure", which withholds every jurisdiction-specific obligation.
+    schemaVersion: Literal["3.0", "3.1"] = SCHEMA_VERSION
     dataTypes: list[DataType] = Field(min_length=1, max_length=9)
     purpose: Purpose
     participants: Participants
@@ -43,7 +45,9 @@ class AssessmentRequest(BaseModel):
     retainedArtifacts: YesNoUnsure
     secondaryUse: YesNo
     regulations: list[Regulation] = Field(min_length=1, max_length=5)
-    subjectLocations: list[SubjectLocation] = Field(min_length=1, max_length=5)
+    subjectLocations: list[SubjectLocation] = Field(
+        default_factory=lambda: ["notSure"], min_length=1, max_length=5
+    )
     identifierConsistency: YesNoUnsure
 
     @field_validator("dataTypes")
@@ -102,6 +106,34 @@ class RecommendationResult(BaseModel):
     recommendations: list[Recommendation]
 
 
+class ObligationSource(BaseModel):
+    """A primary source an obligation cites."""
+
+    publisher: str
+    title: str
+    url: str
+
+
+class Obligation(BaseModel):
+    """One documented assessment a jurisdiction requires or recommends."""
+
+    id: str
+    status: str
+    title: str
+    summary: str
+    whyItApplies: str
+    deadline: str
+    sources: list[ObligationSource]
+
+
+class ObligationResult(BaseModel):
+    obligationsVersion: str
+    obligationsCheckedOn: str
+    obligationsDisclaimer: str
+    requiredObligations: list[Obligation]
+    recommendedObligations: list[Obligation]
+
+
 class ScoredAssessment(RecommendationResult):
     """Deterministic scoring output with full attribution."""
 
@@ -109,8 +141,8 @@ class ScoredAssessment(RecommendationResult):
     obligationsVersion: str = ""
     obligationsCheckedOn: str = ""
     obligationsDisclaimer: str = ""
-    requiredObligations: list = []
-    recommendedObligations: list = []
+    requiredObligations: list[Obligation] = Field(default_factory=list)
+    recommendedObligations: list[Obligation] = Field(default_factory=list)
 
     schemaVersion: str
     rulesVersion: str

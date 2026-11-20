@@ -24,6 +24,8 @@ describe("report model", () => {
       "Contributing risk factors",
       "Recommended actions",
       "Specialist review required",
+      "What the law requires",
+      "Required: the jurisdiction obliges a documented assessment",
       "Disclaimer",
     ]);
   });

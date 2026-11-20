@@ -11,6 +11,7 @@ from app.config import Settings
 from app.main import create_app
 from app.register.routes import register_store
 from app.register.store import AssessmentLocked, AssessmentNotFound
+from app.scoring.models import SCHEMA_VERSION
 
 OWNER, OTHER = "00000000-0000-4000-8000-00000000000a", "00000000-0000-4000-8000-00000000000b"
 
@@ -83,7 +84,7 @@ def test_saves_its_own_scoring_with_the_validated_answers(as_user, store):
     assert body["saved"] == {"assessmentId": str(store.rows[0]["assessment_id"]), "version": 1}
     row = store.rows[0]
     assert row["user"] == OWNER
-    assert row["answers"] == {**sample_payload(dataTypes=["health"]), "schemaVersion": "3.0"}
+    assert row["answers"] == {**sample_payload(dataTypes=["health"]), "schemaVersion": SCHEMA_VERSION}
     assert row["result"]["score"] == body["score"] and row["result"]["level"] == body["level"] == "MEDIUM"
     assert "description" not in row["answers"] and "saved" not in row["result"]
 

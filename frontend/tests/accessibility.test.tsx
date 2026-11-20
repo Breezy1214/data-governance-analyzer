@@ -25,6 +25,8 @@ function completeQuestions(dataType = /email addresses/i) {
   fireEvent.click(screen.getByRole("checkbox", { name: dataType }));
   const regulations = screen.getByRole("group", { name: QUESTION_LABELS.regulations });
   fireEvent.click(within(regulations).getByRole("checkbox", { name: "Not sure" }));
+  const locations = screen.getByRole("group", { name: QUESTION_LABELS.subjectLocations });
+  fireEvent.click(within(locations).getByRole("checkbox", { name: "Not sure" }));
   CHOICE_FIELDS.forEach((key) => {
     const group = screen.getByRole("group", { name: CHOICE_QUESTIONS[key].legend });
     const [first] = Object.values(CHOICE_QUESTIONS[key].options);
@@ -259,6 +261,27 @@ describe("account pages", () => {
 });
 
 describe("demo UX traps", () => {
+  it("requires a jurisdiction before scoring, and counts it toward the total", async () => {
+    render(<AssessmentWizard />);
+    describeUseCase();
+    await screen.findByText(/how will the data be handled/i);
+
+    completeQuestions();
+    const locations = screen.getByRole("group", { name: QUESTION_LABELS.subjectLocations });
+    // completeQuestions answers it; clicking the same box again clears the answer.
+    fireEvent.click(within(locations).getByRole("checkbox", { name: "Not sure" }));
+    fireEvent.click(screen.getByRole("button", { name: /assess risk/i }));
+    expect(screen.getByRole("alert").textContent).toMatch(/where the people in this data live/i);
+    expect(fetch).not.toHaveBeenCalled();
+
+    fireEvent.click(within(locations).getByRole("checkbox", { name: "European Union, EEA, or UK" }));
+    expect(screen.getByText("Questions answered").closest(".stat-card")?.textContent)
+      .toContain(`${QUESTION_COUNT}/ ${QUESTION_COUNT}`);
+    fireEvent.click(screen.getByRole("button", { name: /assess risk/i }));
+    await screen.findByText(/what drives this score/i);
+    expect(fetch).toHaveBeenCalled();
+  });
+
   it("leaves purpose unselected and requires it before scoring", async () => {
     render(<AssessmentWizard />);
     describeUseCase();

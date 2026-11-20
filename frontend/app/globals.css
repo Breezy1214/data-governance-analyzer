@@ -290,6 +290,21 @@ textarea::placeholder { color: var(--muted); }
 .recommendation-references a { color: var(--brand); font-weight: 600; }
 .recommendation-references a:hover { color: var(--brand-hover); }
 .recommendation-why { margin-top: 10px; }
+/* Legal obligations (SCRUM-33). "Required" is set apart from "Recommended" so the
+   two can never be skim-read as the same strength of claim. */
+.obligation-group + .obligation-group { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.obligation-group > h4 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 600; }
+.obligation-group > h4 .outcome-counts { font-size: 12px; }
+.obligation-group > .method-note { margin: 4px 0 0; }
+.obligation-list { list-style: none; display: grid; gap: 14px; margin: 14px 0 0; padding: 0; }
+.obligation-list > li { padding: 14px 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--paper); }
+.obligation-list h5 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
+.obligation-list > li > p { margin: 0; font-size: 14px; line-height: 1.55; }
+.obligation-list .recommendation-references { background: var(--surface); }
+.obligation-meta { display: grid; gap: 6px; margin: 10px 0 0; font-size: 13px; }
+.obligation-meta dt { color: var(--muted); font-weight: 600; }
+.obligation-meta dd { margin: 2px 0 0; line-height: 1.5; }
+
 /* What-if simulator: the assessed score stays fixed beside the simulated one. Nothing here is saved. */
 .simulator { margin: 0 0 18px; padding: 16px 18px; }
 /* Pinned only where it leaves most of the screen for the list, and focused items scroll clear of it. */

@@ -6,10 +6,12 @@ import {
   ChoiceField,
   DATA_TYPE_LABELS,
   PURPOSE_LABELS,
+  Obligation,
   QUESTION_LABELS,
   REGULATION_LABELS,
   Recommendation,
   RiskLevel,
+  SUBJECT_LOCATION_LABELS,
 } from "./assessment";
 import { redactSensitiveData } from "./sensitive-data";
 import type { SimulatedPlan } from "./simulation";
@@ -32,6 +34,7 @@ export type ReportSection = (
 ) & { newPage?: boolean };
 
 export const SIMULATION_HEADING = "What-if simulation: not part of this assessment";
+export const OBLIGATIONS_HEADING = "What the law requires";
 
 export type ReportModel = {
   title: string;
@@ -60,6 +63,68 @@ function recommendationText(item: Recommendation): string {
   return [item.action, `Why this applies: ${item.rationale}`, basis, ...references].join(" ");
 }
 
+function obligationText(item: Obligation): string {
+  // Some entries cite no statute because they make no legal claim.
+  const sources = item.sources.map((source) => `Source: ${source.publisher}, ${source.title}, ${source.url}`);
+  return [
+    `${item.title}.`,
+    item.summary,
+    `Why it applies: ${item.whyItApplies}`,
+    `Deadline: ${item.deadline}`,
+    ...sources,
+  ].join(" ");
+}
+
+/**
+ * The legal obligations pages (SCRUM-33). Omitted for a result scored before
+ * schema 3.1 carried them, so a reader never reads silence as "nothing applies".
+ */
+function obligationSections(result: AssessmentResult): ReportSection[] {
+  if (result.obligationsVersion === undefined) return [];
+  const required = result.requiredObligations ?? [];
+  const recommended = result.recommendedObligations ?? [];
+
+  const checked = result.obligationsCheckedOn
+    ? ` Citations checked ${formatCheckedOn(result.obligationsCheckedOn)}.`
+    : "";
+  const sections: ReportSection[] = [
+    {
+      heading: OBLIGATIONS_HEADING,
+      kind: "paragraph",
+      newPage: true,
+      body: `${result.obligationsDisclaimer ?? ""} Obligations catalog v${result.obligationsVersion}.${checked}`.trim(),
+    },
+  ];
+
+  if (required.length === 0 && recommended.length === 0) {
+    sections.push({
+      heading: "No documented assessment was triggered",
+      kind: "paragraph",
+      body: "No entry in this catalog version is triggered by these answers. That is not a legal opinion: "
+        + "an obligation can still apply for reasons this questionnaire does not ask about.",
+    });
+    return sections;
+  }
+
+  if (required.length) {
+    sections.push({
+      heading: "Required: the jurisdiction obliges a documented assessment",
+      kind: "list",
+      ordered: true,
+      items: required.map(obligationText),
+    });
+  }
+  if (recommended.length) {
+    sections.push({
+      heading: "Recommended: advised, but not obligatory on these answers",
+      kind: "list",
+      ordered: true,
+      items: recommended.map(obligationText),
+    });
+  }
+  return sections;
+}
+
 export function buildReportModel(
   input: AssessmentInput,
   result: AssessmentResult,
@@ -80,6 +145,10 @@ export function buildReportModel(
         {
           label: QUESTION_LABELS.regulations,
           value: input.regulations.map((item) => REGULATION_LABELS[item]).join(", ") || "Not answered",
+        },
+        {
+          label: QUESTION_LABELS.subjectLocations,
+          value: input.subjectLocations.map((item) => SUBJECT_LOCATION_LABELS[item]).join(", ") || "Not answered",
         },
       ],
     },
@@ -115,6 +184,8 @@ export function buildReportModel(
     });
   }
 
+  sections.push(...obligationSections(result));
+
   if (simulated) sections.push(...simulationSections(simulated));
 
   sections.push({ heading: "Disclaimer", kind: "paragraph", body: DISCLAIMER });
@@ -127,6 +198,9 @@ export function buildReportModel(
       { label: "Recommendation catalog version", value: result.mappingVersion },
       { label: "Catalog approval", value: result.mappingApprovalStatus === "approved" ? "Approved" : "Approval pending" },
       { label: "Sources checked", value: formatCheckedOn(result.sourcesCheckedOn) },
+      ...(result.obligationsVersion
+        ? [{ label: "Obligations catalog version", value: result.obligationsVersion }]
+        : []),
     ],
     risk: { level: result.level, score: result.score },
     sections,

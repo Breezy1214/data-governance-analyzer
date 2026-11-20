@@ -1,5 +1,5 @@
-import type { AssessmentInput, AssessmentResult, Recommendation, Reference, RiskLevel } from "@/lib/assessment";
-import { DATA_TYPE_LABELS, PURPOSE_LABELS, RISK_THRESHOLDS } from "@/lib/assessment";
+import type { AssessmentInput, AssessmentResult, Obligation, Recommendation, Reference, RiskLevel } from "@/lib/assessment";
+import { DATA_TYPE_LABELS, PURPOSE_LABELS, RISK_THRESHOLDS, SUBJECT_LOCATION_LABELS } from "@/lib/assessment";
 import { BASED_ON_LABEL, EVERY_ASSESSMENT_LABEL, REFERENCE_HEADING, formatCheckedOn } from "@/lib/report";
 import { LocalTime } from "./LocalTime";
 
@@ -144,6 +144,90 @@ export function RecommendationsView({ result, order = result.recommendations, to
   </>;
 }
 
+function ObligationList({ heading, blurb, items }: { heading: string; blurb: string; items: Obligation[] }) {
+  return items.length > 0 && (
+    <div className="obligation-group">
+      <h4>{heading} <span className="outcome-counts">{items.length}</span></h4>
+      <p className="method-note">{blurb}</p>
+      <ul className="obligation-list">
+        {items.map((item) => (
+          <li key={item.id}>
+            <h5>{item.title}</h5>
+            <p>{item.summary}</p>
+            <dl className="obligation-meta">
+              <div><dt>Why it applies</dt><dd>{item.whyItApplies}</dd></div>
+              <div><dt>Deadline</dt><dd>{item.deadline}</dd></div>
+            </dl>
+            {item.sources.length > 0 && <div className="recommendation-references">
+              <h5>{REFERENCE_HEADING}</h5>
+              <ul>
+                {item.sources.map((source) => (
+                  <li key={source.url}>
+                    {source.publisher}{" "}
+                    <a href={source.url} target="_blank" rel="noopener noreferrer">
+                      Source: {source.title}<span className="sr-only"> (opens in a new tab)</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * What the law requires for this use case, by where the subjects live (SCRUM-33).
+ *
+ * Renders nothing for a result scored before schema 3.1, which carried no
+ * obligations: an empty panel would read as "nothing applies", which is a
+ * different and far more dangerous claim than "we did not check".
+ */
+export function ObligationsView({ input, result }: { input?: AssessmentInput; result: AssessmentResult }) {
+  const required = result.requiredObligations ?? [];
+  const recommended = result.recommendedObligations ?? [];
+  if (result.obligationsVersion === undefined) return null;
+
+  const locations = input?.subjectLocations ?? [];
+  const unconfirmed = locations.length === 1 && locations[0] === "notSure";
+  return (
+    <div className="card obligations">
+      <h3 className="card-title">What the law requires</h3>
+      {locations.length > 0 && (
+        <p className="lede">
+          {unconfirmed
+            ? "Where these people live was not confirmed, so no jurisdiction's duties are listed."
+            : `Based on subjects in ${locations.map((item) => SUBJECT_LOCATION_LABELS[item]).join(", ")}.`}
+        </p>
+      )}
+      {required.length === 0 && recommended.length === 0 ? (
+        <p>
+          No documented assessment in catalog v{result.obligationsVersion} is triggered by these answers.
+          That is not a legal opinion: an obligation can still apply for reasons this questionnaire
+          does not ask about.
+        </p>
+      ) : <>
+        <ObligationList
+          heading="Required"
+          blurb="A documented assessment the jurisdiction obliges you to carry out."
+          items={required}
+        />
+        <ObligationList
+          heading="Recommended"
+          blurb="Not obligatory on these answers, but the regulator or standard advises it."
+          items={recommended}
+        />
+      </>}
+      <p className="method-note">
+        {result.obligationsDisclaimer} Obligations catalog v{result.obligationsVersion}
+        {result.obligationsCheckedOn && <>; citations checked {formatCheckedOn(result.obligationsCheckedOn)}</>}.
+      </p>
+    </div>
+  );
+}
+
 export function AssessmentRecord({ input, result, description = input.description, status, open }: {
   input: AssessmentInput;
   result: AssessmentResult;
@@ -158,6 +242,12 @@ export function AssessmentRecord({ input, result, description = input.descriptio
         <div><dt>Use case</dt><dd>{description}</dd></div>
         <div><dt>Data</dt><dd>{input.dataTypes.map((item) => DATA_TYPE_LABELS[item]).join(", ")}</dd></div>
         <div><dt>Purpose</dt><dd>{PURPOSE_LABELS[input.purpose]}</dd></div>
+        {input.subjectLocations.length > 0 && (
+          <div>
+            <dt>Subjects located in</dt>
+            <dd>{input.subjectLocations.map((item) => SUBJECT_LOCATION_LABELS[item]).join(", ")}</dd>
+          </div>
+        )}
         {status && <div><dt>Status</dt><dd>{status}</dd></div>}
         <div><dt>Scoring rules version</dt><dd>{result.rulesVersion}</dd></div>
         <div><dt>Recommendation catalog version</dt><dd>{result.mappingVersion}</dd></div>

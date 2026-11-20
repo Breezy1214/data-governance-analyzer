@@ -6,7 +6,7 @@ A guided, plain-language assessment for identifying privacy and governance risks
 
 - `frontend/` — Next.js App Router, React, TypeScript, and Tailwind CSS; collects answers and renders backend results
 - `backend/` — FastAPI service and the single source of truth for assessment scoring
-- `docs/` — the [scoring rubric](docs/risk-scoring-rubric-v2.0.md) and [data handling and retention](docs/data-handling.md)
+- `docs/` — the [scoring rubric](docs/risk-scoring-rubric-v2.0.md), [legal obligations](docs/legal-obligations-v1.0.md) and [data handling and retention](docs/data-handling.md)
 - `.github/workflows/ci.yml` — frontend and backend quality gates
 
 ## Local development
@@ -117,6 +117,11 @@ Scenarios live in `frontend/lib/demo-scenarios.json`; backend tests check each o
 
 ## Recommendations
 
-Assessments use API schema 3.0, [rubric v2.0](docs/risk-scoring-rubric-v2.0.md), and
+Assessments use API schema 3.1, [rubric v2.0](docs/risk-scoring-rubric-v2.0.md), and
 recommendation catalog v2.0 (`backend/app/scoring/mappings/v2.0.json`).
 Scoring and recommendations are server-only, and recommendations link to regulatory guidance where it applies.
+
+Alongside the score, a result lists the documented assessments the law requires for the
+jurisdictions the subjects live in, separated from those merely recommended, each citing a primary
+source: see [legal obligations v1.0](docs/legal-obligations-v1.0.md). Schema 3.0 payloads are still
+accepted; they are treated as an unconfirmed jurisdiction.

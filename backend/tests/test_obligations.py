@@ -114,11 +114,40 @@ def test_unknown_catalog_version_is_rejected():
 # --- The new question ------------------------------------------------------
 
 
-def test_subject_locations_are_required_input():
+def test_omitted_subject_locations_fall_back_to_not_sure():
+    """A 3.0 payload stays valid; it just cannot earn a jurisdiction-specific duty."""
     payload = sample_payload()
     del payload["subjectLocations"]
-    with pytest.raises(ValidationError):
-        AssessmentRequest(**payload)
+    request = AssessmentRequest(**payload)
+    assert request.subjectLocations == ["notSure"]
+
+
+def test_not_sure_withholds_jurisdiction_specific_obligations():
+    """Without a stated jurisdiction we name no statute, but we still say something."""
+    stated = map_obligations(sample_request(dataTypes=["health"], subjectLocations=["euEea"]))
+    unstated = map_obligations(sample_request(dataTypes=["health"], subjectLocations=["notSure"]))
+
+    assert "GDPR_DPIA" in ids(stated.requiredObligations)
+    assert "GDPR_DPIA" not in ids(unstated.requiredObligations)
+    # The panel is never empty: an unknown jurisdiction is itself worth flagging.
+    assert "JURISDICTION_UNKNOWN" in ids(
+        unstated.requiredObligations + unstated.recommendedObligations
+    )
+
+
+def test_a_required_duty_must_cite_a_primary_source():
+    """A statutory claim with no citation is unattributable, so the catalog must not carry one."""
+    for entry in CATALOG["obligations"]:
+        if entry["status"] == "required":
+            assert entry["sourceIds"], entry["id"]
+            for source_id in entry["sourceIds"]:
+                assert source_id in CATALOG["sources"], source_id
+
+
+def test_every_catalog_source_is_an_https_url():
+    for source_id, source in CATALOG["sources"].items():
+        assert source["url"].startswith("https://"), source_id
+        assert source["publisher"] and source["title"], source_id
 
 
 def test_not_sure_cannot_be_combined_with_a_known_location():
