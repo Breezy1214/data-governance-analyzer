@@ -31,6 +31,12 @@ export const REGULATION_LABELS = {
   notSure: "Not sure",
 } as const;
 
+/**
+ * Where the people in the data live. These keys are the jurisdictions the obligations
+ * catalog can match on, so they must stay in step with the backend's SubjectLocation
+ * literal and with docs/legal-obligations-v1.0.md. "Somewhere else" deliberately matches
+ * no jurisdiction-specific entry, which is not a claim that none applies.
+ */
 export const SUBJECT_LOCATION_LABELS = {
   euEea: "European Union, EEA, or UK",
   california: "California",

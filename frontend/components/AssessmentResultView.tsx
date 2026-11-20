@@ -144,6 +144,11 @@ export function RecommendationsView({ result, order = result.recommendations, to
   </>;
 }
 
+/**
+ * One strength of claim: all Required duties, or all Recommended ones. They are rendered
+ * by separate calls rather than one merged list so the two can never blur together.
+ * Renders nothing when empty, so an absent group leaves no stray heading behind.
+ */
 function ObligationList({ heading, blurb, items }: { heading: string; blurb: string; items: Obligation[] }) {
   return items.length > 0 && (
     <div className="obligation-group">

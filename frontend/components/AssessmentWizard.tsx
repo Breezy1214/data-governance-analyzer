@@ -131,6 +131,8 @@ function statsFor(step: number, input: DraftInput, result: AssessmentResult | nu
   if (step === 0) return [...INTRO_STATS, ...privacyStats];
   if (step === 1) {
     const answers = CHOICE_FIELDS.map((field) => input[field]);
+    // subjectLocations counts toward both tallies like any other question: it is required
+    // before scoring, and answering it "Not sure" is as much an unknown as any other.
     const answered = (input.purpose ? 1 : 0) + (input.dataTypes.length > 0 ? 1 : 0) + (input.regulations.length > 0 ? 1 : 0)
       + (input.subjectLocations.length > 0 ? 1 : 0) + answers.filter(Boolean).length;
     const complete = validateQuestions(input) === null;

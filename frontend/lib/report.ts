@@ -63,6 +63,10 @@ function recommendationText(item: Recommendation): string {
   return [item.action, `Why this applies: ${item.rationale}`, basis, ...references].join(" ");
 }
 
+/**
+ * One obligation flattened to a single list item. The PDF has no links, so each source is
+ * spelled out in full: a reader with the paper copy must still be able to reach the statute.
+ */
 function obligationText(item: Obligation): string {
   // Some entries cite no statute because they make no legal claim.
   const sources = item.sources.map((source) => `Source: ${source.publisher}, ${source.title}, ${source.url}`);

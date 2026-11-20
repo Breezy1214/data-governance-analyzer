@@ -127,6 +127,12 @@ class Obligation(BaseModel):
 
 
 class ObligationResult(BaseModel):
+    """
+    The obligations half of a scoring response. The two lists are kept apart all the way
+    out to the client because "the law requires this" and "a regulator advises this" are
+    different claims; merging them anywhere would overstate the weaker one.
+    """
+
     obligationsVersion: str
     obligationsCheckedOn: str
     obligationsDisclaimer: str
