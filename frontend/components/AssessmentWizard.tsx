@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import Link from "next/link";
 import {
   AssessmentInput,
   AssessmentResult,
@@ -11,31 +13,38 @@ import {
   DATA_TYPE_LABELS,
   DESCRIPTION_MAX_LENGTH,
   DataType,
+  DraftInput,
   EMPTY_INPUT,
   PURPOSE_LABELS,
   QUESTION_COUNT,
   QUESTION_LABELS,
   Purpose,
   REGULATION_LABELS,
-  RISK_THRESHOLDS,
-  Reference,
   Regulation,
-  RiskLevel,
+  SavedVersion,
+  completeAnswers,
   requestAssessment,
   toggleRegulation,
   validateDescription,
   validateQuestions,
 } from "@/lib/assessment";
-import { BASED_ON_LABEL, EVERY_ASSESSMENT_LABEL, REFERENCE_HEADING, downloadAssessmentReport, formatAssessedAt, formatCheckedOn } from "@/lib/report";
+import { downloadAssessmentReport } from "@/lib/report";
+import { assessmentPath } from "@/lib/register";
 import {
   ACCEPTED_FILE_TYPES,
   ACCEPTED_LABEL,
   DocumentImportError,
   extractDocumentText,
 } from "@/lib/document-import";
-import { IDLE_TIMEOUT_MS, clearDraft, loadDraft, purgeLegacyDrafts, saveDraft } from "@/lib/session";
+import { IDLE_TIMEOUT_MS, Step, clearDraft, loadSession, purgeLegacyDrafts, reachableStep, saveDraft } from "@/lib/session";
+import { containsSensitiveData, redactSensitiveData } from "@/lib/sensitive-data";
 import { bindDraft } from "@/lib/auth-client";
-import { BrandMark, Icon, IconName } from "@/components/Icons";
+import { Brand, Icon, IconName } from "@/components/Icons";
+import { ConfirmPanel } from "@/components/ConfirmPanel";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { AssessmentRecord, RISK_BANDS, ScoreBreakdown } from "@/components/AssessmentResultView";
+import { SafeguardSimulator } from "@/components/SafeguardSimulator";
+import { SIMULATIONS_ENDPOINT, type SimulatedPlan } from "@/lib/simulation";
 
 const STEPS: { label: string; icon: IconName }[] = [
   { label: "Describe", icon: "describe" },
@@ -43,20 +52,27 @@ const STEPS: { label: string; icon: IconName }[] = [
   { label: "Assessment", icon: "assessment" },
   { label: "Recommendations", icon: "recommendations" },
 ];
-const { lowMax, mediumMax } = RISK_THRESHOLDS;
-const RISK_BANDS: { level: RiskLevel; label: string; range: string }[] = [
-  { level: "LOW", label: "Low", range: `0–${lowMax}` },
-  { level: "MEDIUM", label: "Medium", range: `${lowMax + 1}–${mediumMax}` },
-  { level: "HIGH", label: "High", range: `${mediumMax + 1}–100` },
-];
 const IDLE_MINUTES = IDLE_TIMEOUT_MS / 60_000;
+const ASSESSMENT_ERRORS: Record<number, string> = {
+  422: "The assessment service could not accept these answers. Review them and try again.",
+  429: "Too many assessments were requested in the last minute. Wait a minute, then try again.",
+};
+const ASSESSMENT_UNAVAILABLE = "The assessment service is unavailable. Your answers are still in this tab—please try again.";
+const DRAFT_SAVE_DELAY_MS = 400;
 
-function Choice({ selected, children, onClick }: { selected: boolean; children: React.ReactNode; onClick: () => void }) {
+/** A checkbox, or a radio when given a group name. The native input supplies the keyboard and screen-reader behaviour. */
+function Choice({ name, selected, children, onClick }: {
+  name?: string;
+  selected: boolean;
+  children: React.ReactNode;
+  onClick: () => void;
+}) {
   return (
-    <button type="button" className="choice" aria-pressed={selected} onClick={onClick}>
-      <span aria-hidden="true" className="choice-mark">{selected ? "✓" : ""}</span>
+    <label className="choice">
+      <input className="choice-input" type={name ? "radio" : "checkbox"} name={name} checked={selected} onChange={onClick} />
+      <span aria-hidden="true" className="choice-mark" />
       {children}
-    </button>
+    </label>
   );
 }
 
@@ -73,7 +89,7 @@ function ChoiceQuestion({ field, value, onChange }: {
       <p>{detail}</p>
       <div className={entries.length > 3 ? "choice-grid" : "binary-row"}>
         {entries.map(([key, label]) => (
-          <Choice key={key} selected={value === key} onClick={() => onChange(key)}>{label}</Choice>
+          <Choice key={key} name={field} selected={value === key} onClick={() => onChange(key)}>{label}</Choice>
         ))}
       </div>
     </fieldset>
@@ -86,25 +102,7 @@ const QUESTION_GROUPS: { title: string; fields: ChoiceField[] }[] = [
   { title: "What the results could reveal", fields: ["smallResults", "combined", "secondaryUse"] },
 ];
 
-function ReferenceList({ items }: { items: Reference[] }) {
-  return items.length > 0 && (
-    <div className="recommendation-references">
-      <h5>{REFERENCE_HEADING}</h5>
-      <ul>
-        {items.map((entry) => (
-          <li key={entry.statement}>
-            {entry.statement}{" "}
-            <a href={entry.sourceUrl} target="_blank" rel="noopener noreferrer">
-              Source: {entry.sourceTitle}<span className="sr-only"> (opens in a new tab)</span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-type Stat = { title: string; badge: string; value: string | number; unit?: string; detail: React.ReactNode };
+export type Stat = { title: string; badge: string; value: string | number; unit?: string; detail: React.ReactNode };
 
 function StatCard({ title, badge, value, unit, detail }: Stat) {
   return (
@@ -119,16 +117,18 @@ function StatCard({ title, badge, value, unit, detail }: Stat) {
 const INTRO_STATS: Stat[] = [
   { title: "Questions", badge: "Step 2", value: QUESTION_COUNT, detail: <>About data, <b>access</b> and use</> },
   { title: "Risk score", badge: "Step 3", value: "0–100", detail: <>Across <b>{RISK_BANDS.length}</b> risk bands</> },
-  { title: "Draft retention", badge: "This tab", value: IDLE_MINUTES, unit: "min", detail: <>Cleared when <b>idle</b></> },
-  { title: "Answers stored", badge: "Private", value: 0, detail: <>Answers are <b>scored, not stored</b></> },
 ];
 
-function statsFor(step: number, input: AssessmentInput, result: AssessmentResult | null): Stat[] {
-  if (step === 0) return INTRO_STATS;
+const PRIVACY_STATS: Stat[] = [
+  { title: "Draft retention", badge: "This tab", value: IDLE_MINUTES, unit: "min", detail: <>Cleared when <b>idle</b></> },
+  { title: "Description saved", badge: "Never", value: 0, unit: "chars", detail: <>Only answers and results go to <b>My assessments</b></> },
+];
+
+function statsFor(step: number, input: DraftInput, result: AssessmentResult | null, privacyStats: Stat[]): Stat[] {
+  if (step === 0) return [...INTRO_STATS, ...privacyStats];
   if (step === 1) {
     const answers = CHOICE_FIELDS.map((field) => input[field]);
-    // The intended use always has a value, so it counts as answered.
-    const answered = 1 + (input.dataTypes.length > 0 ? 1 : 0) + (input.regulations.length > 0 ? 1 : 0) + answers.filter(Boolean).length;
+    const answered = (input.purpose ? 1 : 0) + (input.dataTypes.length > 0 ? 1 : 0) + (input.regulations.length > 0 ? 1 : 0) + answers.filter(Boolean).length;
     const complete = validateQuestions(input) === null;
     const unknowns = answers.filter((answer) => answer === "notSure").length + (input.regulations.includes("notSure") ? 1 : 0);
     return [
@@ -152,45 +152,47 @@ function statsFor(step: number, input: AssessmentInput, result: AssessmentResult
   ];
 }
 
-const RING_RADIUS = 70;
-const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
+/** Fills every answer, then opens the questions so they can be reviewed before scoring. */
+export type Prefill = (input: AssessmentInput, label: string) => void;
 
-function ScoreRing({ score }: { score: number }) {
-  const filled = (score / 100) * RING_LENGTH;
-  return (
-    <div className="score-ring">
-      <svg viewBox="0 0 180 180" aria-hidden="true">
-        <circle className="ring-track" cx="90" cy="90" r={RING_RADIUS} />
-        <circle
-          className="ring-value"
-          cx="90"
-          cy="90"
-          r={RING_RADIUS}
-          strokeDasharray={`${filled} ${RING_LENGTH}`}
-          transform="rotate(-90 90 90)"
-        />
-      </svg>
-      <div><span className="score-number">{score}</span><span className="score-total">out of 100</span></div>
-    </div>
-  );
-}
-
-export function AssessmentWizard({ account, draftOwner, onUnauthorized }: {
+export function AssessmentWizard({
+  account, draftOwner, onUnauthorized, endpointFor, simulationEndpoint = SIMULATIONS_ENDPOINT, keepDrafts = true,
+  privacyStats = PRIVACY_STATS, intro: Intro, initialInput = EMPTY_INPUT, notice,
+}: {
   account?: React.ReactNode;
   draftOwner?: string;
   onUnauthorized?: () => void;
+  /** Where answers are scored, given the assessment this session last saved to; defaults to the signed-in endpoint. */
+  endpointFor?: (savedTo: string | undefined) => string;
+  /** Where the what-if simulator re-scores answers. It never saves anything. */
+  simulationEndpoint?: string;
+  /** When false, nothing is read from or written to this tab's draft storage. */
+  keepDrafts?: boolean;
+  privacyStats?: Stat[];
+  /** Rendered above the description, with a way to prefill the assessment. */
+  intro?: React.ComponentType<{ prefill: Prefill }>;
+  /** Answers to start from, such as a saved assessment being re-assessed or duplicated. */
+  initialInput?: DraftInput;
+  notice?: React.ReactNode;
 } = {}) {
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState<Step>(0);
+  const [sample, setSample] = useState<string | null>(null);
   const [maxReached, setMaxReached] = useState(0);
-  const [input, setInput] = useState<AssessmentInput>(EMPTY_INPUT);
+  const [input, setInput] = useState<DraftInput>(initialInput);
   const [result, setResult] = useState<AssessmentResult | null>(null);
+  // Undefined when this endpoint never saves, null when saving failed.
+  const [saved, setSaved] = useState<SavedVersion | null>();
+  const [savedTo, setSavedTo] = useState<string>();
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [reportError, setReportError] = useState<string | null>(null);
+  const [simulated, setSimulated] = useState<SimulatedPlan | null>(null);
   const [importing, setImporting] = useState(false);
   const [importStatus, setImportStatus] = useState<{ kind: "notice" | "error"; message: string } | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [confirmingReset, setConfirmingReset] = useState(false);
+  const startOverButton = useRef<HTMLButtonElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const mainHeading = useRef<HTMLHeadingElement>(null);
   const pendingAssessment = useRef<AbortController | null>(null);
@@ -214,33 +216,57 @@ export function AssessmentWizard({ account, draftOwner, onUnauthorized }: {
 
   const reset = useCallback(() => {
     cancelPendingWork();
-    setInput(EMPTY_INPUT);
+    setInput(initialInput);
     setResult(null);
+    setSaved(undefined);
+    setSavedTo(undefined);
+    setSample(null);
     setStep(0);
     setMaxReached(0);
     setError(null);
     setReportError(null);
     setImportStatus(null);
-    clearDraft();
-  }, [cancelPendingWork]);
+    setConfirmingReset(false);
+    if (keepDrafts) clearDraft();
+  }, [cancelPendingWork, keepDrafts, initialInput]);
 
   useEffect(() => {
+    if (!keepDrafts) return;
     purgeLegacyDrafts();
     if (draftOwner) bindDraft(draftOwner);
-    const restored = loadDraft();
+    const restored = loadSession();
     // Deferred: sessionStorage is client-only, and react-hooks/set-state-in-effect bans sync setState here.
     const restoreDraft = window.setTimeout(() => {
-      if (restored) setInput(restored);
+      if (restored) {
+        // A refresh returns to the same screen, including results.
+        setInput(restored.input);
+        setResult(restored.result);
+        setSaved(restored.saved);
+        setSavedTo(restored.savedTo);
+        setStep(restored.step);
+        setMaxReached(restored.result ? 3 : restored.step);
+      }
       setDraftReady(true);
     }, 0);
     return () => window.clearTimeout(restoreDraft);
-  }, [draftOwner]);
+  }, [draftOwner, keepDrafts]);
 
-  useEffect(() => {
-    if (!draftReady) return;
-    if (input === EMPTY_INPUT) clearDraft();
-    else saveDraft(input);
-  }, [input, draftReady]);
+  // Saving redacts the description, so it waits for a pause in typing instead of running on every key.
+  // A layout effect, so the pagehide flush always holds the state already on screen (a passive effect can lag the commit).
+  useLayoutEffect(() => {
+    if (!draftReady || !keepDrafts) return;
+    if (input === EMPTY_INPUT && !result) {
+      clearDraft();
+      return;
+    }
+    const save = () => saveDraft({ input, step, result, saved, savedTo });
+    const pending = window.setTimeout(save, DRAFT_SAVE_DELAY_MS);
+    window.addEventListener("pagehide", save);
+    return () => {
+      window.clearTimeout(pending);
+      window.removeEventListener("pagehide", save);
+    };
+  }, [input, result, step, saved, savedTo, draftReady, keepDrafts]);
 
   // Clear the draft after a period of inactivity, even if the tab stays open.
   useEffect(() => {
@@ -265,41 +291,55 @@ export function AssessmentWizard({ account, draftOwner, onUnauthorized }: {
     mainHeading.current?.focus();
   }, [step]);
 
-  const update = <K extends keyof AssessmentInput>(key: K, value: AssessmentInput[K]) => {
+  const update = <K extends keyof DraftInput>(key: K, value: DraftInput[K]) => {
     cancelPendingWork();
     setInput((current) => ({ ...current, [key]: value }));
     if (result) {
       setResult(null);
       setMaxReached((current) => Math.min(current, 1));
     }
+    setSaved(undefined);
     setError(null);
     setReportError(null);
   };
 
-  const moveTo = (nextStep: number) => {
+  // `scored` lets assess move on with a result that isn't in state yet.
+  const moveTo = (nextStep: Step, scored = result) => {
     cancelPendingWork();
-    if (nextStep === 1) {
-      const message = validateDescription(input.description);
-      if (message) { setError(message); return; }
+    setConfirmingReset(false);
+    // Results are only reached through assess, so the description is the gate a person can hit here.
+    if (reachableStep(nextStep, input, scored) < nextStep) {
+      setError(validateDescription(input.description));
+      return;
     }
     setError(null);
     setStep(nextStep);
     setMaxReached((current) => Math.max(current, nextStep));
   };
 
+  const prefill: Prefill = (answers, label) => {
+    reset();
+    setInput(answers);
+    setSample(label);
+    setStep(1);
+    setMaxReached(1);
+  };
+
   const assess = async () => {
     if (pendingAssessment.current) return;
-    const message = validateQuestions(input);
-    if (message) { setError(message); return; }
+    const answers = completeAnswers(input);
+    if (!answers) { setError(validateQuestions(input)); return; }
     const controller = new AbortController();
     pendingAssessment.current = controller;
     setLoading(true);
     setError(null);
     try {
-      const response = await requestAssessment(input, controller.signal);
+      const outcome = await requestAssessment(answers, controller.signal, endpointFor?.(savedTo));
       if (controller.signal.aborted || pendingAssessment.current !== controller) return;
-      setResult(response);
-      moveTo(2);
+      setResult(outcome.result);
+      setSaved(outcome.saved);
+      if (outcome.saved) setSavedTo(outcome.saved.assessmentId);
+      moveTo(2, outcome.result);
     } catch (failure) {
       if (controller.signal.aborted || pendingAssessment.current !== controller) return;
       if (failure instanceof AssessmentServiceError && failure.status === 401) {
@@ -307,9 +347,8 @@ export function AssessmentWizard({ account, draftOwner, onUnauthorized }: {
         onUnauthorized?.();
         return;
       }
-      setError(failure instanceof AssessmentServiceError && failure.status === 422
-        ? "The assessment service could not accept these answers. Review them and try again."
-        : "The assessment service is unavailable. Your answers are still in this tab—please try again.");
+      const status = failure instanceof AssessmentServiceError ? failure.status : 0;
+      setError(ASSESSMENT_ERRORS[status] ?? ASSESSMENT_UNAVAILABLE);
     } finally {
       if (pendingAssessment.current === controller) {
         pendingAssessment.current = null;
@@ -319,13 +358,14 @@ export function AssessmentWizard({ account, draftOwner, onUnauthorized }: {
   };
 
   const download = async () => {
-    if (!result || pendingReport.current) return;
+    const answers = completeAnswers(input);
+    if (!result || !answers || pendingReport.current) return;
     const controller = new AbortController();
     pendingReport.current = controller;
     setDownloading(true);
     setReportError(null);
     try {
-      await downloadAssessmentReport(input, result, controller.signal);
+      await downloadAssessmentReport(answers, result, simulated, controller.signal);
     } catch {
       if (controller.signal.aborted || pendingReport.current !== controller) return;
       setReportError("The report could not be generated. Your assessment is still here—please try again.");
@@ -348,11 +388,14 @@ export function AssessmentWizard({ account, draftOwner, onUnauthorized }: {
       const imported = await extractDocumentText(file);
       if (controller.signal.aborted) return;
       update("description", imported.text);
+      const summary = imported.truncated
+        ? `Imported ${imported.fileName} (first ${DESCRIPTION_MAX_LENGTH.toLocaleString("en-US")} characters).`
+        : `Imported ${imported.fileName}.`;
       setImportStatus({
         kind: "notice",
-        message: imported.truncated
-          ? `Imported ${imported.fileName} (first ${DESCRIPTION_MAX_LENGTH.toLocaleString("en-US")} characters).`
-          : `Imported ${imported.fileName}.`,
+        message: imported.redacted
+          ? `${summary} Personal or confidential details were replaced with placeholders such as [name]. Check that it still reads clearly.`
+          : summary,
       });
     } catch (failure) {
       if (controller.signal.aborted) return;
@@ -371,14 +414,31 @@ export function AssessmentWizard({ account, draftOwner, onUnauthorized }: {
     }
   };
 
+  // Typing clears the error, so this scans once per blocked Continue rather than on every render.
+  const offerRedaction = useMemo(
+    () => step === 0 && error !== null && containsSensitiveData(input.description),
+    [step, error, input.description],
+  );
+  const saveStatus = saved === null
+    ? <div className="error" role="alert"><span>This result couldn’t be saved to My assessments. Your answers are still here.</span>
+        <button className="secondary" type="button" disabled={loading} aria-busy={loading} onClick={assess}>{loading ? "Saving…" : "Try saving again"}</button></div>
+    : saved && <p className="save-note" role="status">
+        Saved to <Link href={assessmentPath(saved.assessmentId, saved.version)}>My assessments</Link> as version {saved.version}.
+      </p>;
+  // A result only exists while the answers it scored are unchanged, so these are always complete then.
+  const scoredAnswers = result && completeAnswers(input);
+  const cancelReset = () => {
+    flushSync(() => setConfirmingReset(false));
+    startOverButton.current?.focus();
+  };
   const progress = ((step + 1) / STEPS.length) * 100;
-  const stats = statsFor(step, input, result);
+  const stats = statsFor(step, input, result, privacyStats);
   const renderChoice = (field: ChoiceField) => (
     <ChoiceQuestion
       key={field}
       field={field}
       value={input[field]}
-      onChange={(value) => update(field, value as AssessmentInput[ChoiceField])}
+      onChange={(value) => update(field, value as DraftInput[ChoiceField])}
     />
   );
 
@@ -387,17 +447,14 @@ export function AssessmentWizard({ account, draftOwner, onUnauthorized }: {
       <a className="skip-link" href="#assessment">Skip to the assessment</a>
 
       <aside className="sidebar" aria-label="Assessment progress">
-        <a className="brand" href="#top" aria-label="Data Governance Readiness Analyzer home">
-          <BrandMark />
-          <span><b>Readiness</b><small>Data governance</small></span>
-        </a>
+        <Brand href="#top" />
         <p className="nav-label">Steps</p>
         <ol className="step-list">
           {STEPS.map(({ label, icon }, index) => (
             <li key={label} className={index === step ? "current" : index < step ? "complete" : ""}>
               <button
                 type="button"
-                onClick={() => index <= maxReached && moveTo(index)}
+                onClick={() => index <= maxReached && moveTo(index as Step)}
                 disabled={index > maxReached}
                 aria-current={index === step ? "step" : undefined}
               >
@@ -421,6 +478,7 @@ export function AssessmentWizard({ account, draftOwner, onUnauthorized }: {
         <div className="topbar">
           <Icon name="grid" size={18} />
           <b>{STEPS[step].label}</b>
+          <ThemeToggle />
           {account}
         </div>
 
@@ -432,6 +490,11 @@ export function AssessmentWizard({ account, draftOwner, onUnauthorized }: {
           {result && (
             <div className="header-chips">
               <span className="chip">Rubric v{result.rulesVersion} · {result.mappingApprovalStatus === "approved" ? "approved" : "approval pending"}</span>
+              {step === 3 && (
+                <button className="secondary" type="button" disabled={downloading} aria-busy={downloading} onClick={download}>
+                  {downloading ? "Preparing report…" : "Download report (PDF)"}
+                </button>
+              )}
             </div>
           )}
         </header>
@@ -450,6 +513,8 @@ export function AssessmentWizard({ account, draftOwner, onUnauthorized }: {
             <div className="step-panel">
               <h2 ref={mainHeading} tabIndex={-1}>What are you proposing?</h2>
               <p className="lede">Include what data is involved, who needs it, and the outcome you want.</p>
+              {notice && <p className="sample-note">{notice}</p>}
+              {Intro && <Intro prefill={prefill} />}
               <div className="card">
                 <label className="text-field" htmlFor="description">
                   <span>Use-case description <b className="badge">Required</b></span>
@@ -463,8 +528,15 @@ export function AssessmentWizard({ account, draftOwner, onUnauthorized }: {
                     placeholder="For example: We want to compare our customer database with a partner’s records to understand which customers we share."
                   />
                 </label>
-                <div className="field-meta" id="description-help"><span>A clear sentence or two is enough. Avoid names or other identifying details.</span><span>{input.description.length} / {DESCRIPTION_MAX_LENGTH.toLocaleString("en-US")}</span></div>
+                <div className="field-meta" id="description-help"><span>Describe the kinds of data, not actual records. Names, contact details, birth dates, ID numbers, and passwords are not accepted.</span><span>{input.description.length} / {DESCRIPTION_MAX_LENGTH.toLocaleString("en-US")}</span></div>
                 {error && <p className="error" id="description-error" role="alert">{error}</p>}
+                {offerRedaction && (
+                  <div className="actions">
+                    <button className="secondary" type="button" onClick={() => update("description", redactSensitiveData(input.description))}>
+                      Replace them with placeholders
+                    </button>
+                  </div>
+                )}
 
                 <div
                   className={dragging ? "dropzone dragging" : "dropzone"}
@@ -492,6 +564,7 @@ export function AssessmentWizard({ account, draftOwner, onUnauthorized }: {
                     className="secondary"
                     type="button"
                     disabled={importing}
+                    aria-busy={importing}
                     onClick={() => fileInput.current?.click()}
                   >
                     {importing ? "Reading…" : "Choose file"}
@@ -517,6 +590,7 @@ export function AssessmentWizard({ account, draftOwner, onUnauthorized }: {
             <div className="step-panel">
               <h2 ref={mainHeading} tabIndex={-1}>How will the data be handled?</h2>
               <p className="lede">Answer based on the planned operating model—not the best-case outcome.</p>
+              {sample && <p className="sample-note">Started from the sample “{sample}”. Change any answer, then select Assess risk.</p>}
 
               <div className="card">
                 <h3 className="card-title">The data</h3>
@@ -531,8 +605,9 @@ export function AssessmentWizard({ account, draftOwner, onUnauthorized }: {
                 </fieldset>
 
                 <label className="select-field" htmlFor="purpose">
-                  <span>{QUESTION_LABELS.purpose}</span>
-                  <select id="purpose" value={input.purpose} onChange={(event) => update("purpose", event.target.value as Purpose)}>
+                  <span>{QUESTION_LABELS.purpose} <b className="badge">Required</b></span>
+                  <select id="purpose" required value={input.purpose} onChange={(event) => update("purpose", event.target.value as Purpose)}>
+                    <option value="" disabled>Choose an intended use</option>
                     {(Object.entries(PURPOSE_LABELS) as [Purpose, string][]).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
                   </select>
                 </label>
@@ -559,41 +634,15 @@ export function AssessmentWizard({ account, draftOwner, onUnauthorized }: {
                 {renderChoice("identifierConsistency")}
               </div>
               {error && <p className="error" role="alert">{error}</p>}
-              <div className="actions"><button className="secondary" type="button" onClick={() => moveTo(0)}>← Back</button><button className="primary" type="button" disabled={loading} onClick={assess}>{loading ? "Assessing…" : "Assess risk"} <span>→</span></button></div>
+              <div className="actions"><button className="secondary" type="button" onClick={() => moveTo(0)}>← Back</button><button className="primary" type="button" disabled={loading} aria-busy={loading} onClick={assess}>{loading ? "Assessing…" : "Assess risk"} <span>→</span></button></div>
             </div>
           )}
 
           {step === 2 && result && (
             <div className="step-panel risk-result" data-risk={result.level.toLowerCase()}>
               <h2 ref={mainHeading} tabIndex={-1}>The proposed use case is <em><span className="risk-icon" aria-hidden="true" />{result.level.toLowerCase()} risk.</em></h2>
-              <div className="result-grid">
-                <div className="card score-card">
-                  <h3 className="card-title">Overall risk score</h3>
-                  <ScoreRing score={result.score} />
-                  <ul className="band-list">
-                    {RISK_BANDS.map((band) => (
-                      <li key={band.level} data-risk={band.level.toLowerCase()} aria-current={band.level === result.level ? "true" : undefined}>
-                        <span className="risk-icon" aria-hidden="true" />
-                        <span>{band.label}</span>
-                        <b>{band.range}</b>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="score-guidance">{result.guidance}</p>
-                </div>
-                <div className="card factor-card">
-                  <h3 className="card-title">What drives this score</h3>
-                  <ul className="factor-list">
-                    {result.factors.map((factor) => (
-                      <li key={factor.label}>
-                        <div><span>{factor.label}</span><b>+{factor.points}</b></div>
-                        <span className="factor-bar" aria-hidden="true"><i style={{ width: `${Math.min(100, factor.points)}%` }} /></span>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="method-note">Transparent rules, capped at 100. Review the versioned rubric for assumptions and thresholds.</p>
-                </div>
-              </div>
+              {saveStatus}
+              <ScoreBreakdown result={result} />
               <div className="actions"><button className="secondary" type="button" onClick={() => moveTo(1)}>← Back</button><button className="primary" type="button" onClick={() => moveTo(3)}>See recommendations <span>→</span></button></div>
             </div>
           )}
@@ -605,49 +654,24 @@ export function AssessmentWizard({ account, draftOwner, onUnauthorized }: {
             >
               <h2 ref={mainHeading} tabIndex={-1}>Controls before approval.</h2>
               <p className="lede">Use this record to begin privacy, security, and business-owner review.</p>
-              <div className="card">
-                <div className="outcome-head">
-                  <b className="risk-label risk-pill"><span className="risk-icon" aria-hidden="true" />{result.level} RISK · {result.score}/100</b>
-                  <span className="outcome-counts">
-                    {result.recommendations.length} recommendations
-                  </span>
-                </div>
-                <p className="outcome-guidance">{result.guidance}</p>
-                {result.limitations.length > 0 && <div className="limitations"><h3>Specialist review required</h3>{result.limitations.map((item) => <p key={item}>{item}</p>)}</div>}
-              </div>
+              {scoredAnswers && <SafeguardSimulator input={scoredAnswers} result={result} endpoint={simulationEndpoint} onPlanChange={setSimulated} />}
 
-              <div className="card safeguards">
-                <h3 className="card-title">Recommended actions</h3>
-                <ol className="recommendation-list">
-                  {result.recommendations.map((item) => (
-                    <li key={item.id}>
-                      <span className="recommendation-index">{String(item.priority).padStart(2, "0")}</span>
-                      <div>
-                        <h4>{item.title}</h4>
-                        <p className="recommendation-action">{item.action}</p>
-                        <ReferenceList items={item.references} />
-                        <details className="recommendation-why">
-                          <summary>Why this applies</summary>
-                          <div>
-                            <p>{item.rationale}</p>
-                            {item.basedOn.length > 0 ? (
-                              <div className="recommendation-trace">
-                                <b>{BASED_ON_LABEL}</b>
-                                <ul>{item.basedOn.map((label) => <li key={label}>{label}</li>)}</ul>
-                              </div>
-                            ) : <p>{EVERY_ASSESSMENT_LABEL}</p>}
-                          </div>
-                        </details>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-                <p className="method-note">Recommendation catalog v{result.mappingVersion}: {result.mappingApprovalStatus === "approved" ? "approved" : "approval pending"}. Sources checked {formatCheckedOn(result.sourcesCheckedOn)}.</p>
-              </div>
-
-              <details className="summary card"><summary>Assessment record</summary><dl><div><dt>Use case</dt><dd>{input.description}</dd></div><div><dt>Data</dt><dd>{input.dataTypes.map((item) => DATA_TYPE_LABELS[item]).join(", ")}</dd></div><div><dt>Purpose</dt><dd>{PURPOSE_LABELS[input.purpose]}</dd></div><div><dt>Scoring rules version</dt><dd>{result.rulesVersion}</dd></div><div><dt>Recommendation catalog version</dt><dd>{result.mappingVersion}</dd></div><div><dt>Assessed</dt><dd>{formatAssessedAt(result.assessedAt)}</dd></div></dl></details>
+              {scoredAnswers && <AssessmentRecord input={scoredAnswers} result={result} />}
+              {saveStatus}
               {reportError && <p className="error" role="alert">{reportError}</p>}
-              <div className="actions wrap"><button className="secondary" type="button" onClick={() => moveTo(2)}>← Back</button><div><button className="destructive" type="button" onClick={reset}>Start over</button><button className="primary" type="button" disabled={downloading} onClick={download}>{downloading ? "Preparing report…" : "Download report (PDF) ↓"}</button></div></div>
+              {confirmingReset && (
+                <ConfirmPanel
+                  id="confirm-reset"
+                  title="Start over?"
+                  cancelLabel="Keep my assessment"
+                  confirmLabel="Yes, start over"
+                  onCancel={cancelReset}
+                  onConfirm={reset}
+                >
+                  This clears your answers and this assessment. Download the report first if you need a record.
+                </ConfirmPanel>
+              )}
+              <div className="actions wrap"><button className="secondary" type="button" onClick={() => moveTo(2)}>← Back</button><div><button ref={startOverButton} className="destructive" type="button" aria-expanded={confirmingReset} aria-controls={confirmingReset ? "confirm-reset" : undefined} onClick={() => setConfirmingReset(true)}>Start over</button><button className="primary" type="button" disabled={downloading} aria-busy={downloading} onClick={download}>{downloading ? "Preparing report…" : "Download report (PDF) ↓"}</button></div></div>
             </div>
           )}
         </section>

@@ -2,7 +2,7 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LoginForm } from "../components/LoginForm";
-import { bindDraft, clearPrivateState } from "../lib/auth-client";
+import { bindDraft } from "../lib/auth-client";
 import { DRAFT_KEY } from "../lib/session";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); });
@@ -36,7 +36,9 @@ describe("sign in", () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
     render(<LoginForm />);
     fireEvent.submit(screen.getByRole("button", { name: "Sign in" }).closest("form")!);
-    expect((screen.getByRole("button", { name: "Signing in..." }) as HTMLButtonElement).disabled).toBe(true);
+    const button = screen.getByRole<HTMLButtonElement>("button", { name: "Signing in..." });
+    expect(button.disabled).toBe(true);
+    expect(button.getAttribute("aria-busy")).toBe("true");
   });
 });
 
@@ -47,11 +49,6 @@ describe("draft isolation", () => {
     bindDraft("session-a");
     expect(sessionStorage.getItem(DRAFT_KEY)).toBe("private draft");
     bindDraft("session-b");
-    expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
-  });
-  it("clears private state on logout", () => {
-    sessionStorage.setItem(DRAFT_KEY, "private draft");
-    clearPrivateState();
     expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
   });
 });

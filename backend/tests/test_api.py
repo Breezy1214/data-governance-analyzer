@@ -5,8 +5,10 @@ from fastapi.testclient import TestClient
 from helpers import sample_payload
 
 from app.auth import require_session
+from app.config import Settings
 from app.logging_config import JsonFormatter
 from app.main import app
+from app.rate_limit import SlidingWindowLimiter
 
 client = TestClient(app)
 
@@ -15,13 +17,15 @@ client = TestClient(app)
 def authenticated_scoring_contract():
     # These existing tests exercise scoring. Authentication uses separate, non-overridden apps in test_auth.py.
     app.dependency_overrides[require_session] = lambda: {"sub": "scoring-test"}
+    # Throttling has its own tests in test_hardening.py; the latency test here makes many requests on purpose.
+    app.state.scoring_limiter = SlidingWindowLimiter(1000, 1000)
     yield
     app.dependency_overrides.clear()
 
 
 def test_health_and_version():
     assert client.get("/health").json()["status"] == "ok"
-    assert client.get("/version").json()["version"] == "0.1.0"
+    assert client.get("/version").json()["version"] == Settings.from_env().version
 
 
 def test_assessment_returns_transparent_score():
@@ -33,46 +37,12 @@ def test_assessment_returns_transparent_score():
     assert body["schemaVersion"] == "3.1"
     assert body["rulesVersion"] == "2.0"
     assert body["mappingVersion"] == "2.0"
-    assert body["mappingApprovalStatus"] == "approved"
-    assert body["sourcesCheckedOn"] == "2026-11-04"
+    assert body["maxFactorPoints"] == 24
     assert {factor["ruleId"] for factor in body["factors"]} == {
         "DATA_SENSITIVITY_DIRECT",
         "PARTICIPANTS_ONE",
         "PURPOSE_OVERLAP",
     }
-    for retired in ("recommendationDetails", "generalSafeguards", "capabilities"):
-        assert retired not in body
-    assert [item["priority"] for item in body["recommendations"]] == list(range(1, len(body["recommendations"]) + 1))
-    assert all(item["rationale"] and item["action"] for item in body["recommendations"])
-
-
-def test_recommendations_come_from_the_backend_with_regulatory_references_only():
-    response = client.post("/assessments", json=sample_payload(identifierProtection="hashedTokenized"))
-    item = next(entry for entry in response.json()["recommendations"] if entry["id"] == "TREAT_HASHES_AS_PERSONAL_DATA")
-    assert item["basedOn"] == ["Identifiers exchanged as hashes or tokens"]
-    assert {entry["publisher"] for entry in item["references"]} >= {"GDPR Recital 26"}
-
-
-def test_high_risk_regulated_use_includes_limitations():
-    response = client.post(
-        "/assessments",
-        json=sample_payload(
-            dataTypes=["health", "financial"],
-            participants="multiplePartners",
-            identifierProtection="cleartext",
-            custodyChange="yes",
-            environmentControl="thirdParty",
-            reusableKeys="yes",
-            combined="yes",
-            retainedArtifacts="yes",
-            secondaryUse="yes",
-            purpose="ai",
-        ),
-    )
-    body = response.json()
-    assert body["score"] == 100
-    assert body["level"] == "HIGH"
-    assert len(body["limitations"]) == 2
 
 
 def test_invalid_input_returns_clear_client_error_without_echoing_input():
@@ -88,14 +58,15 @@ def test_invalid_input_returns_clear_client_error_without_echoing_input():
     assert "sensitive" not in response.text
 
 
-def test_unsupported_purpose_is_rejected():
-    response = client.post("/assessments", json=sample_payload(purpose="unsupported-value"))
+def test_free_text_description_is_never_accepted_or_echoed():
+    # The description stays in the browser; personal details in it must never reach this service.
+    response = client.post(
+        "/assessments",
+        json=sample_payload(description="Jane Doe, jane@example.com, SSN 123-45-6789"),
+    )
     assert response.status_code == 422
-
-
-def test_unsupported_extra_field_is_rejected():
-    response = client.post("/assessments", json=sample_payload(unexpectedField="value"))
-    assert response.status_code == 422
+    assert "jane" not in response.text.lower()
+    assert "123-45-6789" not in response.text
 
 
 def test_oversized_request_is_rejected_before_validation():

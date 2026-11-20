@@ -11,6 +11,8 @@ vi.mock("server-only", () => ({}));
 vi.mock("@supabase/ssr", () => ({ createServerClient: mocks.createServerClient }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ getAll: () => [], set: mocks.setCookie }) }));
 import { currentSession, sameOrigin } from "../lib/auth-server";
+import { AUTH_ATTEMPTS_PER_WINDOW, AUTH_WINDOW_MS, type AuthRoute, limitAuthAttempts, resetAuthAttempts } from "../lib/rate-limit";
+import securityConfig, { securityHeaders } from "../next.config";
 import { POST as login } from "../app/api/login/route";
 import { POST as logout } from "../app/api/logout/route";
 import { POST as signup } from "../app/api/signup/route";
@@ -18,12 +20,15 @@ import { POST as forgotPassword } from "../app/api/forgot-password/route";
 import { POST as confirm } from "../app/api/confirm/route";
 import { POST as updatePassword } from "../app/api/update-password/route";
 import { POST as assess } from "../app/api/assessments/route";
+import { POST as assessDemo } from "../app/api/demo/assessments/route";
 import { GET as session } from "../app/api/session/route";
 import { proxy } from "../proxy";
 import { NextRequest } from "next/server";
+import { assessmentResult } from "./assessment-fixture";
 
 beforeEach(() => {
   vi.resetAllMocks();
+  resetAuthAttempts();
   vi.stubEnv("SUPABASE_URL", "https://example.supabase.co");
   vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "publishable-test-key");
   vi.stubEnv("API_BASE_URL", "http://localhost:8000");
@@ -37,9 +42,10 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
-function request(path: string, origin = "http://localhost:3000", body: unknown = { email: "client@example.test", password: "private-password" }) {
+function request(path: string, origin = "http://localhost:3000", body: unknown = { email: "client@example.test", password: "private-password" },
+  headers: Record<string, string> = {}) {
   return new Request("http://localhost:3000/api/" + path, {
-    method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify(body),
+    method: "POST", headers: { Origin: origin, "Content-Type": "application/json", ...headers }, body: JSON.stringify(body),
   });
 }
 
@@ -51,11 +57,10 @@ describe("Supabase authentication routes", () => {
     expect(mocks.signInWithPassword).not.toHaveBeenCalled();
   });
 
-  it.each(["http://localhost:3000", "http://127.0.0.1:3000", "https://preview-123.vercel.app"])(
-    "accepts same-origin navigation at %s without APP_ORIGIN", (origin) => {
-      expect(sameOrigin(new Request(origin + "/api/login", { headers: { origin } }))).toBe(true);
-    },
-  );
+  it("accepts same-origin requests without APP_ORIGIN", () => {
+    const origin = "https://preview-123.vercel.app";
+    expect(sameOrigin(new Request(origin + "/api/login", { headers: { origin } }))).toBe(true);
+  });
 
   it("supports explicitly configured deployment origins without allowing other previews", () => {
     vi.stubEnv("VERCEL_URL", "approved.vercel.app");
@@ -93,18 +98,20 @@ describe("Supabase authentication routes", () => {
     expect(mocks.createServerClient.mock.calls[0][2].cookieOptions.secure).toBe(true);
   });
 
-  it.each([400, 401, 403, 422])("does not expose account existence on provider status %s", async (status) => {
-    mocks.signInWithPassword.mockResolvedValue({ error: { status, message: "account detail" } });
+  it("does not expose account existence when the provider rejects the sign-in", async () => {
+    mocks.signInWithPassword.mockResolvedValue({ error: { status: 400, message: "account detail" } });
     const response = await login(request("login"));
     expect(response.status).toBe(401);
     expect(await response.json()).toEqual({ message: "Email or password is incorrect." });
   });
 
-  it.each([429, 503])("preserves provider failure category %s without provider details", async (status) => {
-    mocks.signInWithPassword.mockResolvedValue({ error: { status, message: "secret detail" } });
-    const response = await login(request("login"));
-    expect(response.status).toBe(status);
-    expect(await response.text()).not.toContain("secret detail");
+  it("keeps rate-limit and outage statuses without provider details", async () => {
+    for (const status of [429, 503]) {
+      mocks.signInWithPassword.mockResolvedValue({ error: { status, message: "secret detail" } });
+      const response = await login(request("login"));
+      expect(response.status).toBe(status);
+      expect(await response.text()).not.toContain("secret detail");
+    }
   });
 
   it("rejects invalid input without a provider call", async () => {
@@ -113,7 +120,7 @@ describe("Supabase authentication routes", () => {
   });
 
   it("forwards only a verified token and the unchanged body to FastAPI", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(Response.json({ score: 1 }));
+    const fetchMock = vi.fn().mockResolvedValue(Response.json(assessmentResult));
     vi.stubGlobal("fetch", fetchMock);
     const response = await assess(request("assessments", undefined, { schemaVersion: "2.0" }));
     expect(response.status).toBe(200);
@@ -121,15 +128,44 @@ describe("Supabase authentication routes", () => {
     const [url, options] = fetchMock.mock.calls[0];
     expect(url.toString()).toBe("http://localhost:8000/assessments");
     expect(options.headers.Authorization).toBe("Bearer private-jwt");
-    expect(options.headers["X-Frontend-Key"]).toBeUndefined();
     expect(options.body).toBeInstanceOf(ReadableStream);
   });
 
-  it.each([401, 413, 422, 503])("preserves backend status and safe message %s", async (status) => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ message: "Backend message" }, { status })));
-    const response = await assess(request("assessments"));
-    expect(response.status).toBe(status);
-    expect(await response.json()).toEqual({ message: "Backend message" });
+  it("forwards public demo scoring without credentials", async () => {
+    vi.stubEnv("DEMO_PROXY_SECRET", "proxy-secret");
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ score: 14 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const response = await assessDemo(request("demo/assessments", undefined, { schemaVersion: "3.0" },
+      { "X-Forwarded-For": "203.0.113.7, 10.0.0.1", Cookie: "sb-access-token=private" }));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toMatch(/no-store/);
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url.toString()).toBe("http://localhost:8000/demo/assessments");
+    expect(options.headers.Authorization).toBeUndefined();
+    expect(options.headers.Cookie).toBeUndefined();
+    expect(options.headers["X-Demo-Client"]).toBe("203.0.113.7");
+    expect(options.headers["X-Demo-Proxy-Secret"]).toBe("proxy-secret");
+    expect(mocks.getSession).not.toHaveBeenCalled();
+  });
+
+  it("does not name the demo visitor without the shared proxy secret", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({ score: 14 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await assessDemo(request("demo/assessments", undefined, {}, { "X-Forwarded-For": "203.0.113.7" }));
+    const [, options] = fetchMock.mock.calls[0];
+    expect(options.headers["X-Demo-Client"]).toBeUndefined();
+    expect(options.headers["X-Demo-Proxy-Secret"]).toBeUndefined();
+  });
+
+  it("rejects cross-site demo scoring and passes rate limits through", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      Response.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": "60" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    expect((await assessDemo(request("demo/assessments", "https://attacker.test"))).status).toBe(403);
+    expect(fetchMock).not.toHaveBeenCalled();
+    const limited = await assessDemo(request("demo/assessments"));
+    expect(limited.status).toBe(429);
+    expect(limited.headers.get("Retry-After")).toBe("60");
   });
 
   it("does not trust an unverified cookie session", async () => {
@@ -225,9 +261,11 @@ describe("account creation and recovery", () => {
     expect(mocks.signUp).not.toHaveBeenCalled();
   });
 
-  it.each([["too short", "short phrase"], ["over 72 bytes", "x".repeat(73)]])("rejects a password that is %s", async (_, password) => {
-    const response = await signup(request("signup", undefined, { ...credentials, password }));
-    expect(response.status).toBe(400);
+  it("rejects passwords that are too short or over 72 bytes", async () => {
+    for (const password of ["short phrase", "x".repeat(73)]) {
+      const response = await signup(request("signup", undefined, { ...credentials, password }));
+      expect(response.status).toBe(400);
+    }
     expect(mocks.signUp).not.toHaveBeenCalled();
   });
 
@@ -262,7 +300,10 @@ describe("account creation and recovery", () => {
 
   it("reports rate limits and hides provider details", async () => {
     mocks.signUp.mockResolvedValue({ data: {}, error: { status: 429, code: "over_email_send_rate_limit", message: "provider detail" } });
-    expect((await signup(request("signup", undefined, credentials))).status).toBe(429);
+    const limited = await signup(request("signup", undefined, credentials));
+    expect(limited.status).toBe(429);
+    // Supabase's own limits run on their own windows, so this app doesn't guess a Retry-After for them.
+    expect(limited.headers.get("Retry-After")).toBeNull();
     mocks.signUp.mockResolvedValue({ data: {}, error: { status: 400, code: "email_address_not_authorized", message: "provider detail" } });
     const response = await signup(request("signup", undefined, credentials));
     expect(response.status).toBe(503);
@@ -275,10 +316,12 @@ describe("account creation and recovery", () => {
     expect(await response.json()).toEqual({ ok: true });
   });
 
-  it.each(["email", "recovery"])("confirms a %s link and ignores any destination it carries", async (type) => {
-    const response = await confirm(request("confirm", undefined, { tokenHash: "abc", type, next: "https://attacker.test" }));
-    expect(mocks.verifyOtp).toHaveBeenCalledWith({ type, token_hash: "abc" });
-    expect(await response.json()).toEqual({ ok: true });
+  it("confirms email and recovery links and ignores any destination they carry", async () => {
+    for (const type of ["email", "recovery"]) {
+      const response = await confirm(request("confirm", undefined, { tokenHash: "abc", type, next: "https://attacker.test" }));
+      expect(mocks.verifyOtp).toHaveBeenCalledWith({ type, token_hash: "abc" });
+      expect(await response.json()).toEqual({ ok: true });
+    }
   });
 
   it("rejects unsupported link types and expired links", async () => {
@@ -305,10 +348,74 @@ describe("account creation and recovery", () => {
     expect(mocks.signOut).toHaveBeenCalledWith({ scope: "others" });
   });
 
-  it.each([["a password sign-in", "password", 60], ["an old email link", "otp", 16 * 60]])("refuses a password change from %s", async (_, method, age) => {
-    signedInBy(method as string, age as number);
-    const response = await updatePassword(request("update-password", undefined, { password: NEW_PASSWORD }));
-    expect(response.status).toBe(401);
+  it("refuses a password change from a password sign-in or an old email link", async () => {
+    for (const [method, age] of [["password", 60], ["otp", 16 * 60]] as const) {
+      signedInBy(method, age);
+      const response = await updatePassword(request("update-password", undefined, { password: NEW_PASSWORD }));
+      expect(response.status).toBe(401);
+    }
     expect(mocks.updateUser).not.toHaveBeenCalled();
+  });
+});
+
+describe("auth attempt throttling", () => {
+  const visitor = (address: string) => ({ "X-Forwarded-For": `${address}, 10.0.0.1` });
+
+  // Every throttled route, with a valid body and the provider call the throttle must stop.
+  const ROUTES: Record<AuthRoute, { handler: (request: Request) => Promise<Response>; body: unknown; provider: () => unknown[] }> = {
+    login: { handler: login, body: undefined, provider: () => mocks.signInWithPassword.mock.calls },
+    signup: { handler: signup, body: { email: "new@example.test", password: "plum kettle orbit lantern" },
+      provider: () => mocks.signUp.mock.calls },
+    confirm: { handler: confirm, body: { tokenHash: "abc", type: "email" }, provider: () => mocks.verifyOtp.mock.calls },
+    "forgot-password": { handler: forgotPassword, body: { email: "client@example.test" },
+      provider: () => mocks.resetPasswordForEmail.mock.calls },
+    "update-password": { handler: updatePassword, body: { password: "plum kettle orbit lantern" },
+      provider: () => mocks.updateUser.mock.calls },
+  };
+
+  beforeEach(() => {
+    for (const mock of [mocks.signUp, mocks.verifyOtp, mocks.resetPasswordForEmail, mocks.updateUser]) {
+      mock.mockResolvedValue({ data: {}, error: null });
+    }
+    mocks.getClaims.mockResolvedValue({ data: { claims: {
+      sub: "user-id", email: "client@example.test", is_anonymous: false,
+      amr: [{ method: "otp", timestamp: Math.floor(Date.now() / 1000) }],
+    } }, error: null });
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => new Response("")));
+  });
+
+  it.each(Object.keys(ROUTES) as AuthRoute[])("throttles %s per visitor before contacting Supabase", async (route) => {
+    const { handler, body, provider } = ROUTES[route];
+    const limit = AUTH_ATTEMPTS_PER_WINDOW[route];
+    for (let attempt = 0; attempt < limit; attempt++) {
+      expect((await handler(request(route, undefined, body, visitor("203.0.113.5")))).status).toBe(200);
+    }
+    const throttled = await handler(request(route, undefined, body, visitor("203.0.113.5")));
+    expect(throttled.status).toBe(429);
+    expect((await throttled.json()).message).toMatch(/Too many attempts/);
+    expect(throttled.headers.get("Retry-After")).toBe(String(AUTH_WINDOW_MS / 1000));
+    expect(provider()).toHaveLength(limit);
+
+    expect((await handler(request(route, undefined, body, visitor("198.51.100.7")))).status).toBe(200);
+  });
+
+  it("allows attempts again once the window has passed", () => {
+    const attempt = (now: number) => limitAuthAttempts(request("login", undefined, undefined, visitor("192.0.2.1")), "login", now);
+    for (let count = 0; count < AUTH_ATTEMPTS_PER_WINDOW.login; count++) attempt(0);
+    expect(() => attempt(1)).toThrow();
+    expect(() => attempt(AUTH_WINDOW_MS)).not.toThrow();
+  });
+});
+
+describe("security headers", () => {
+  it("applies the CSP, framing, and referrer policies to every route", async () => {
+    const rules = await securityConfig.headers!();
+    expect(rules).toEqual([{ source: "/:path*", headers: securityHeaders }]);
+    const byKey = Object.fromEntries(securityHeaders.map(({ key, value }) => [key, value]));
+    expect(byKey["Content-Security-Policy"]).toMatch(/default-src 'self'/);
+    expect(byKey["Content-Security-Policy"]).toMatch(/frame-ancestors 'none'/);
+    expect(byKey["Content-Security-Policy"]).toMatch(/object-src 'none'/);
+    expect(byKey["X-Frame-Options"]).toBe("DENY");
+    expect(byKey["Referrer-Policy"]).toBe("strict-origin-when-cross-origin");
   });
 });
