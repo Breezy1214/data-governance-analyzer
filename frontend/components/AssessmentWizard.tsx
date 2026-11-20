@@ -676,6 +676,9 @@ export function AssessmentWizard({
               <p className="lede">Use this record to begin privacy, security, and business-owner review.</p>
               {scoredAnswers && <SafeguardSimulator input={scoredAnswers} result={result} endpoint={simulationEndpoint} onPlanChange={setSimulated} />}
 
+              {/* Rendered outside the scoredAnswers guard below, unlike the record: the
+                  obligations come from the result, and the answers only add the line
+                  naming the jurisdiction, so the panel is still correct without them. */}
               <ObligationsView input={scoredAnswers ?? undefined} result={result} />
 
               {scoredAnswers && <AssessmentRecord input={scoredAnswers} result={result} />}
