@@ -31,6 +31,13 @@ describe("session-scoped draft storage", () => {
     expect(loadSession(session)?.input).toEqual(draft);
   });
 
+  it("keeps a draft saved before the location question existed", () => {
+    const older: Partial<typeof completeInput> = { ...completeInput };
+    delete older.subjectLocations;
+    session.setItem(DRAFT_KEY, JSON.stringify({ savedAt: Date.now() - 1000, input: older, step: 1 }));
+    expect(loadSession(session)?.input).toEqual({ ...completeInput, subjectLocations: [] });
+  });
+
   it("never writes personal values from the description to storage", () => {
     saveDraft({ input: { ...draft, description: "Email jane.doe@example.com the SSN 123-45-6789." } }, session);
     const stored = session.getItem(DRAFT_KEY) ?? "";

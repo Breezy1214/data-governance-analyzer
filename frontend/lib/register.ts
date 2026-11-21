@@ -4,12 +4,12 @@ import {
   type AssessmentInput,
   type AssessmentResult,
   DATA_TYPE_LABELS,
-  EMPTY_INPUT,
   PURPOSE_LABELS,
   isAssessmentInput,
   isAssessmentResult,
   isRecord,
   isRiskLevel,
+  withInputDefaults,
 } from "./assessment";
 
 /** Saved assessments are stored one row per version, and never hold the use-case description. */
@@ -98,7 +98,7 @@ export function assessmentTitle(input: Pick<AssessmentInput, "purpose" | "dataTy
 export function answersToInput(answers: unknown): AssessmentInput | null {
   if (!isRecord(answers)) return null;
   const scored = Object.fromEntries(Object.entries(answers).filter(([key]) => key !== "schemaVersion"));
-  const input = { ...EMPTY_INPUT, ...scored, description: "" };
+  const input = { ...(withInputDefaults(scored) as object), description: "" };
   return isAssessmentInput(input) ? input : null;
 }
 

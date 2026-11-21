@@ -140,6 +140,14 @@ def test_unknown_catalog_version_is_rejected():
 # --- The new question ------------------------------------------------------
 
 
+def test_a_3_0_caller_gets_a_3_0_result():
+    """The frontend and API deploy separately; a client still on 3.0 rejects any other version."""
+    payload = sample_payload(schemaVersion="3.0")
+    del payload["subjectLocations"]
+    assert score_assessment(AssessmentRequest(**payload)).schemaVersion == "3.0"
+    assert score_assessment(sample_request()).schemaVersion == "3.1"
+
+
 def test_omitted_subject_locations_fall_back_to_not_sure():
     """A 3.0 payload stays valid; it just cannot earn a jurisdiction-specific duty."""
     payload = sample_payload()

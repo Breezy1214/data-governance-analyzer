@@ -11,7 +11,6 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from app.scoring.models import (
-    SCHEMA_VERSION,
     AssessmentRequest,
     RiskFactor,
     RiskLevel,
@@ -53,7 +52,9 @@ def score_assessment(
     return ScoredAssessment(
         **mapped.model_dump(),
         **obligations.model_dump(),
-        schemaVersion=SCHEMA_VERSION,
+        # Answer in the caller's version: a client still on 3.0 rejects any other, and the
+        # frontend and API deploy separately, so either may briefly run ahead of the other.
+        schemaVersion=request.schemaVersion,
         rulesVersion=ruleset.version,
         score=score,
         level=level,

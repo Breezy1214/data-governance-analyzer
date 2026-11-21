@@ -289,6 +289,11 @@ function isPurpose(value: unknown): value is Purpose {
   return typeof value === "string" && Object.hasOwn(PURPOSE_LABELS, value);
 }
 
+/** Fills answers added after a draft or row was stored (subjectLocations in 3.1), so older ones still load. */
+export function withInputDefaults(value: unknown): unknown {
+  return isRecord(value) ? { ...EMPTY_INPUT, ...value } : value;
+}
+
 export function isAssessmentInput(value: unknown): value is AssessmentInput {
   return isDraftInput(value) && isPurpose(value.purpose);
 }
