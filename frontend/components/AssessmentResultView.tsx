@@ -1,7 +1,7 @@
 import type { AssessmentInput, AssessmentResult, Obligation, Recommendation, RiskLevel } from "@/lib/assessment";
 import { DATA_TYPE_LABELS, PURPOSE_LABELS, RISK_THRESHOLDS, hasObligations, subjectLocationText } from "@/lib/assessment";
 import {
-  EVERY_ASSESSMENT_LABEL, NOT_A_LEGAL_OPINION, OBLIGATIONS_HEADING, REFERENCE_HEADING, formatCheckedOn,
+  BASED_ON_LABEL, EVERY_ASSESSMENT_LABEL, NOT_A_LEGAL_OPINION, OBLIGATIONS_HEADING, REFERENCE_HEADING, formatCheckedOn,
 } from "@/lib/report";
 import { LocalTime } from "./LocalTime";
 
@@ -9,6 +9,8 @@ import { LocalTime } from "./LocalTime";
 
 const { lowMax, mediumMax } = RISK_THRESHOLDS;
 export const RISK_LABELS: Record<RiskLevel, string> = { LOW: "Low", MEDIUM: "Medium", HIGH: "High" };
+export const riskLevelText = (level: RiskLevel) => `${RISK_LABELS[level]} risk`;
+export const riskScoreText = (level: RiskLevel, score: number) => `${RISK_LABELS[level]} · ${score}`;
 export const RISK_BANDS: { level: RiskLevel; label: string; range: string }[] = [
   { level: "LOW", label: RISK_LABELS.LOW, range: `0–${lowMax}` },
   { level: "MEDIUM", label: RISK_LABELS.MEDIUM, range: `${lowMax + 1}–${mediumMax}` },
@@ -18,8 +20,7 @@ export const RISK_BANDS: { level: RiskLevel; label: string; range: string }[] = 
 const RING_RADIUS = 70;
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 
-/** `display` replaces the printed number, so the simulator can count up to a new score. */
-export function ScoreRing({ score, display = score }: { score: number; display?: React.ReactNode }) {
+export function ScoreRing({ score }: { score: number }) {
   const filled = (score / 100) * RING_LENGTH;
   return (
     <div className="score-ring">
@@ -34,7 +35,7 @@ export function ScoreRing({ score, display = score }: { score: number; display?:
           transform="rotate(-90 90 90)"
         />
       </svg>
-      <div><span className="score-number">{display}</span><span className="score-total">out of 100</span></div>
+      <div><span className="score-number">{score}</span><span className="score-total">out of 100</span></div>
     </div>
   );
 }
@@ -110,10 +111,26 @@ export function ResultVerdict({ result }: { result: AssessmentResult }) {
     <div className="card verdict">
       <ScoreRing score={result.score} />
       <div>
-        <p className="verdict-level risk-label">{RISK_LABELS[result.level]} risk</p>
+        <p className="verdict-level risk-label">{riskLevelText(result.level)}</p>
         <p className="verdict-guidance">{result.guidance}</p>
       </div>
       <Limitations items={result.limitations} />
+    </div>
+  );
+}
+
+/**
+ * The results page: a main column with the what-if panel beside it, and anything `extra` above the panel.
+ * The DOM order (extra, panel, main) is the one-column reading order.
+ */
+export function ResultsLayout({ extra, panel, main }: { extra?: React.ReactNode; panel?: React.ReactNode; main: React.ReactNode }) {
+  return (
+    <div className="results">
+      <div className="results-layout" data-extra={extra ? "" : undefined}>
+        {extra && <div className="results-extra">{extra}</div>}
+        {panel}
+        <div className="results-main">{main}</div>
+      </div>
     </div>
   );
 }
@@ -149,7 +166,7 @@ function RecommendationRow({ item, parts }: { item: Recommendation; parts: Safeg
       <dl className="detail-list">
         {parts && <div><dt>Changes your answer</dt><dd>{parts.change}</dd></div>}
         <div><dt>Why it applies</dt><dd>{item.rationale}</dd></div>
-        <div><dt>Based on</dt><dd>{item.basedOn.length > 0 ? item.basedOn.join("; ") : EVERY_ASSESSMENT_LABEL}</dd></div>
+        <div><dt>{BASED_ON_LABEL}</dt><dd>{item.basedOn.length > 0 ? item.basedOn.join(", ") : EVERY_ASSESSMENT_LABEL}</dd></div>
       </dl>
       <ReferenceList items={item.references.map((reference) => ({
         lead: reference.statement, title: reference.sourceTitle, url: reference.sourceUrl,
@@ -162,12 +179,11 @@ function RecommendationRow({ item, parts }: { item: Recommendation; parts: Safeg
  * Recommendations split by what they do: those that lower the score (with the simulator's switches)
  * and the rest. Without a simulator they form one list.
  */
-export function RecommendationsView({ result, order = result.recommendations, safeguard }: {
-  result: AssessmentResult;
-  order?: Recommendation[];
+export function RecommendationsView({ recommendations, safeguard }: {
+  recommendations: Recommendation[];
   safeguard?: (item: Recommendation) => SafeguardParts | null;
 }) {
-  const rows = order.map((item) => ({ item, parts: safeguard?.(item) ?? null }));
+  const rows = recommendations.map((item) => ({ item, parts: safeguard?.(item) ?? null }));
   const lowering = rows.filter((row) => row.parts);
   const others = rows.filter((row) => !row.parts);
   const list = (group: typeof rows) => (
@@ -241,15 +257,14 @@ export function ObligationsView({ input, result }: { input?: AssessmentInput; re
   );
 }
 
-export function AssessmentRecord({ input, result, description = input.description, status, open }: {
+export function AssessmentRecord({ input, result, description = input.description, status }: {
   input: AssessmentInput;
   result: AssessmentResult;
   description?: string;
   status?: string;
-  open?: boolean;
 }) {
   return (
-    <details className="summary card" open={open}>
+    <details className="summary card">
       <summary>Assessment record</summary>
       <dl>
         <div><dt>Use case</dt><dd>{description}</dd></div>

@@ -25,7 +25,7 @@ export const DISCLAIMER =
   "This report is decision support, not legal advice. It does not determine compliance with HIPAA, PCI DSS, GDPR, CCPA/CPRA, or any other regulation. Specialist legal, privacy, and security review may still be required.";
 
 // Attribution wording, shared by the app and the report so the two can't drift apart.
-export const BASED_ON_LABEL = "Based on your answers:";
+export const BASED_ON_LABEL = "Based on your answers";
 export const EVERY_ASSESSMENT_LABEL = "Applies to every assessment.";
 export const REFERENCE_HEADING = "Regulatory reference";
 
@@ -61,7 +61,7 @@ export function formatCheckedOn(value: string): string {
 }
 
 function recommendationText(item: Recommendation): string {
-  const basis = item.basedOn.length ? `${BASED_ON_LABEL} ${item.basedOn.join(", ")}.` : EVERY_ASSESSMENT_LABEL;
+  const basis = item.basedOn.length ? `${BASED_ON_LABEL}: ${item.basedOn.join(", ")}.` : EVERY_ASSESSMENT_LABEL;
   const references = item.references.map((entry) =>
     `${REFERENCE_HEADING}: ${entry.statement} Source: ${entry.sourceTitle}, ${entry.sourceUrl}`);
   return [item.action, `Why this applies: ${item.rationale}`, basis, ...references].join(" ");

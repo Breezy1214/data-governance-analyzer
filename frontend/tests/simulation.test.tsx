@@ -177,7 +177,7 @@ describe("the safeguard simulator", () => {
     const { container } = renderSimulator();
     await screen.findByRole("region", { name: /what-if/i });
     expect(screen.getAllByRole("heading", { level: 3 }).map((item) => item.textContent))
-      .toEqual(["Lowers the score", "Also needed", "What-if score"]);
+      .toEqual(["What-if score", "Lowers the score", "Also needed"]);
     const titles = screen.getAllByRole("heading", { level: 4 }).map((item) => item.textContent);
     expect(titles.slice(0, 5)).toEqual(["Stop handing over readable identifiers", "De-identify sensitive records",
       "Limit changes of custody", "Agree what gets deleted afterward", "Verify who enforces the rules"]);

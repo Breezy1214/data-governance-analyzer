@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AssessmentRecord, ObligationsView, RISK_LABELS, ScoreBreakdown } from "@/components/AssessmentResultView";
+import { AssessmentRecord, ObligationsView, ScoreBreakdown, riskScoreText } from "@/components/AssessmentResultView";
 import { LocalTime } from "@/components/LocalTime";
 import { RegisterShell } from "@/components/RegisterShell";
 import { ReviewControls } from "@/components/ReviewControls";
@@ -50,7 +50,7 @@ export default async function SavedAssessment(props: AssessmentPageProps) {
                   <li key={entry.id} data-risk={entry.result.level.toLowerCase()}>
                     <Link href={assessmentPath(entry.assessmentId, entry.version)}
                       aria-current={entry.version === selected.version ? "page" : undefined}>Version {entry.version}</Link>
-                    <span className="risk-label">{RISK_LABELS[entry.result.level]} {entry.result.score}</span>
+                    <span className="risk-label">{riskScoreText(entry.result.level, entry.result.score)}</span>
                     <span className="version-meta"><span>{STATUS_LABELS[entry.status]}</span><LocalTime value={entry.savedAt} /></span>
                   </li>
                 ))}

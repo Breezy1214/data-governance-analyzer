@@ -45,7 +45,7 @@ import { bindDraft } from "@/lib/auth-client";
 import { Brand, Icon, IconName } from "@/components/Icons";
 import { ConfirmPanel } from "@/components/ConfirmPanel";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { AssessmentRecord, ObligationsView, ResultVerdict, ScoreBreakdown } from "@/components/AssessmentResultView";
+import { AssessmentRecord, ObligationsView, ResultVerdict, ResultsLayout, ScoreBreakdown } from "@/components/AssessmentResultView";
 import { SafeguardSimulator } from "@/components/SafeguardSimulator";
 import { SIMULATIONS_ENDPOINT, type SimulatedPlan } from "@/lib/simulation";
 
@@ -659,8 +659,11 @@ export function AssessmentWizard({
               <ResultVerdict result={result} />
               {scoredAnswers ? (
                 <SafeguardSimulator input={scoredAnswers} result={result} endpoint={simulationEndpoint} onPlanChange={setSimulated}>
-                  <ObligationsView input={scoredAnswers} result={result} />
-                  <AssessmentRecord input={scoredAnswers} result={result} />
+                  {({ list, panel }) => <ResultsLayout panel={panel} main={<>
+                    {list}
+                    <ObligationsView input={scoredAnswers} result={result} />
+                    <AssessmentRecord input={scoredAnswers} result={result} />
+                  </>} />}
                 </SafeguardSimulator>
               ) : <ObligationsView result={result} />}
               {saveStatus}

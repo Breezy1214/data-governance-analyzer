@@ -218,7 +218,7 @@ describe("assessment flow accessibility", () => {
       expect(screen.getByText(recommendation.title)).toBeTruthy();
       expect(screen.getByText(recommendation.rationale, { exact: false })).toBeTruthy();
     });
-    expect(screen.getAllByText("Based on")).toHaveLength(assessmentResult.recommendations.length);
+    expect(screen.getAllByText("Based on your answers")).toHaveLength(assessmentResult.recommendations.length);
     expect(screen.getByText("Applies to every assessment.")).toBeTruthy();
   });
 

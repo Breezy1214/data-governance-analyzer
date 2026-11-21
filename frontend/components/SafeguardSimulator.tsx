@@ -6,7 +6,7 @@ import {
   answerChange, outcomeFor, planLimit, pointsRemoved, requestSimulation, simulatedPlan, simulationMatches,
   type SimulatedPlan, type Simulation,
 } from "@/lib/simulation";
-import { RISK_LABELS, RecommendationsView, type SafeguardParts } from "./AssessmentResultView";
+import { RecommendationsView, ResultsLayout, riskLevelText, type SafeguardParts } from "./AssessmentResultView";
 
 type Props = {
   /** The answers that produced `result`. */
@@ -15,23 +15,21 @@ type Props = {
   endpoint: string;
   /** Receives what the report should include, or null when there is nothing to simulate. */
   onPlanChange?: (plan: SimulatedPlan | null) => void;
-  /** Rendered in the main column after the recommendations. */
-  children?: React.ReactNode;
-  /** Rendered in the side rail above the what-if score. */
-  rail?: React.ReactNode;
+  /** Places the recommendations and the what-if panel; by default, a results layout with nothing else. */
+  children?: (parts: { list: React.ReactNode; panel: React.ReactNode }) => React.ReactNode;
 };
 
 const COUNT_UP_MS = 600;
 const UNAVAILABLE = "The what-if simulator is unavailable right now.";
 const RATE_LIMITED = "The what-if simulator is busy. Wait a minute, then try again.";
 
-/** Recommendations with switches that re-score through the backend's what-if outcomes, shown in a side rail. */
+/** Recommendations with switches that re-score through the backend's what-if outcomes, and the panel showing the result. */
 export function SafeguardSimulator(props: Props) {
   // New answers or a new result start a fresh simulation with nothing applied.
   return <Simulator key={`${scoringBody(props.input)}|${props.result.assessedAt}`} {...props} />;
 }
 
-function Simulator({ input, result, endpoint, onPlanChange, children, rail }: Props) {
+function Simulator({ input, result, endpoint, onPlanChange, children = ({ list, panel }) => <ResultsLayout panel={panel} main={list} /> }: Props) {
   const [simulation, setSimulation] = useState<Simulation | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -96,27 +94,19 @@ function Simulator({ input, result, endpoint, onPlanChange, children, rail }: Pr
           <span className="sr-only">Apply this safeguard: {item.title}</span>
         </label>
       ),
-      points: <>−{points}<span className="sr-only"> points</span></>,
+      points: points ? <>−{points}<span className="sr-only"> points</span></> : <>0<span className="sr-only"> points at this score</span></>,
       change: `${change.question} → ${change.answer}`,
     };
   };
   const unavailable = usable ? null : note();
 
-  return (
-    <div className="results-layout">
-      <div className="results-main">
-        <RecommendationsView result={result} order={order} safeguard={usable ? safeguard : undefined} />
-        {children}
-      </div>
-      <aside className="results-rail" aria-label="What-if score">
-        {rail && <div className="rail-extra">{rail}</div>}
-        {usable ? (
-          <SimulatorPanel simulation={usable} applied={applied}
-            onApplyPlan={() => setApplied(new Set(usable.plan.applied))} onClear={() => setApplied(new Set())} />
-        ) : unavailable && <div className="card simulator">{unavailable}</div>}
-      </aside>
-    </div>
-  );
+  return children({
+    list: <RecommendationsView recommendations={order} safeguard={usable ? safeguard : undefined} />,
+    panel: usable ? (
+      <SimulatorPanel simulation={usable} applied={applied}
+        onApplyPlan={() => setApplied(new Set(usable.plan.applied))} onClear={() => setApplied(new Set())} />
+    ) : unavailable && <div className="card simulator">{unavailable}</div>,
+  });
 }
 
 function SimulatorPanel({ simulation, applied, onApplyPlan, onClear }: {
@@ -139,7 +129,7 @@ function SimulatorPanel({ simulation, applied, onApplyPlan, onClear }: {
       <h3 className="card-title" id="simulator-heading">What-if score</h3>
       <p className="simulator-score">
         <b aria-hidden="true">{shown}</b>
-        <span key={current.level} className="risk-label level-change">{RISK_LABELS[current.level]} risk</span>
+        <span key={current.level} className="risk-label level-change">{riskLevelText(current.level)}</span>
       </p>
       <p className="simulator-delta">{applied.size ? `Down ${removed} from ${assessed.score}` : "No safeguards on"}</p>
       <div className="simulator-actions">
@@ -154,18 +144,18 @@ function SimulatorPanel({ simulation, applied, onApplyPlan, onClear }: {
   );
 }
 
-/** Publishes the pinned panel's height, so the page scrolls focused items clear of it (see globals.css). */
+/** Publishes the pinned panel's height to its layout, so focused rows scroll clear of it (see globals.css). */
 function useStickyOffset(panel: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
     const element = panel.current;
-    if (!element || typeof ResizeObserver !== "function") return;
-    const root = document.documentElement;
+    const layout = element?.parentElement;
+    if (!element || !layout || typeof ResizeObserver !== "function") return;
     const observer = new ResizeObserver(() =>
-      root.style.setProperty("--simulator-height", `${element.getBoundingClientRect().height}px`));
+      layout.style.setProperty("--simulator-height", `${element.getBoundingClientRect().height}px`));
     observer.observe(element);
     return () => {
       observer.disconnect();
-      root.style.removeProperty("--simulator-height");
+      layout.style.removeProperty("--simulator-height");
     };
   }, [panel]);
 }

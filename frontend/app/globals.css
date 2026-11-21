@@ -300,7 +300,7 @@ textarea::placeholder { color: var(--muted); }
 .method-note { color: var(--muted); font-size: 12px; line-height: 1.5; }
 
 /* Recommendations step: a verdict, then rows that open for detail, with the what-if score in a rail. */
-.step-panel > .card + .card, .result-grid + .card { margin-top: 18px; }
+.step-panel > .card + .card { margin-top: 18px; }
 .workspace .limitations h3 { margin: 0; color: var(--warning); font-size: 14px; font-weight: 600; }
 .limitations p { margin: 4px 0 0; font-size: 13px; line-height: 1.55; }
 
@@ -313,18 +313,16 @@ textarea::placeholder { color: var(--muted); }
 .verdict-guidance { margin: 4px 0 0; color: var(--muted); line-height: 1.5; }
 .verdict .limitations { grid-column: 1 / -1; margin-top: 14px; }
 
-.results-layout { display: grid; gap: 18px; margin-top: 18px; }
-.results-main { display: grid; align-content: start; gap: 18px; min-width: 0; }
-/* One column: the rail's parts join the flow, ahead of the actions. */
-.results-rail { display: contents; }
-.rail-extra { display: grid; gap: 18px; order: -2; min-width: 0; }
-.results-rail > .simulator { order: -1; }
-.step-panel { container-type: inline-size; }
+/* One column stacks extras, the what-if panel and the actions in DOM order; wide, the first two sit beside the actions. */
+.results { margin-top: 18px; container-type: inline-size; }
+.results-layout { display: grid; gap: 18px; }
+.results-main, .results-extra { display: grid; align-content: start; gap: 18px; min-width: 0; }
 @container (min-width: 840px) {
-  .results-layout { grid-template-columns: minmax(0, 1fr) 280px; }
-  .results-main { grid-area: 1 / 1; }
-  .results-rail { display: flex; flex-direction: column; gap: 18px; grid-area: 1 / 2; min-width: 0; }
-  .results-rail > .simulator { position: sticky; top: 12px; order: 0; }
+  .results-layout { grid-template-columns: minmax(0, 1fr) 280px; grid-template-areas: "main panel"; }
+  .results-layout[data-extra] { grid-template-areas: "main extra" "main panel"; grid-template-rows: auto 1fr; }
+  .results-main { grid-area: main; }
+  .results-extra { grid-area: extra; }
+  .results-layout > .simulator { grid-area: panel; }
 }
 
 .recommendation-references { padding: 10px 14px; border-radius: 10px; background: var(--surface); font-size: 13px; line-height: 1.55; }
@@ -338,12 +336,10 @@ textarea::placeholder { color: var(--muted); }
 .detail-row { display: flex; align-items: flex-start; gap: 14px; padding: 12px 16px; border-radius: 12px; background: var(--paper); transition: background .18s; }
 .detail-row[data-applied] { background: var(--brand-soft); }
 .detail-row > details { flex: 1; min-width: 0; }
-.detail-row summary { display: flex; align-items: center; gap: 12px; min-height: 24px; cursor: pointer; list-style: none; }
-.detail-row summary::-webkit-details-marker { display: none; }
+.detail-row summary { display: flex; align-items: center; gap: 12px; min-height: 24px; }
 .detail-row summary :is(h4, h5) { flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 600; line-height: 1.4; }
 .detail-row summary:hover :is(h4, h5) { color: var(--brand); }
-.detail-row summary::after { content: "▸" / ""; color: var(--muted); transition: transform .18s; }
-.detail-row details[open] summary::after { transform: rotate(90deg); }
+.detail-row summary::after { color: var(--muted); }
 .detail-row-meta { color: var(--accent-strong); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .detail-row-body { display: grid; gap: 12px; margin-top: 10px; font-size: 14px; line-height: 1.55; }
 .detail-row-body > * { max-width: 75ch; }
@@ -358,20 +354,18 @@ textarea::placeholder { color: var(--muted); }
 .obligation-group + .obligation-group { margin-top: 26px; }
 .obligation-group > h4 { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
 
-/* What-if score: nothing here is saved. */
-.simulator { padding: 18px; }
-/* In one column it pins above the list where that leaves most of the screen; focused rows scroll clear of it. */
+/* What-if score: nothing here is saved. Pinned where that leaves most of the screen for the list. */
 @media (min-width: 821px) and (min-height: 760px) {
+  .results-layout > .simulator { position: sticky; top: 12px; z-index: 2; align-self: start; }
+  /* In one column the pinned panel covers the list, so focused rows scroll clear of it. */
   @container (max-width: 839px) {
-    .results-rail > .simulator { position: sticky; top: 12px; z-index: 2; }
+    .results-main :is(a, button, input, summary) { scroll-margin-top: calc(var(--simulator-height, 0px) + 24px); }
   }
-  html:has(.results-layout .simulator) { scroll-padding-top: calc(var(--simulator-height, 0px) + 24px); }
 }
-/* Rail cards share one padding, one heading and full-width buttons. */
-.results-rail .card { padding: 20px; }
-.results-rail .card-title { margin: 0; font-size: 15px; font-weight: 600; }
-.results-rail .review-panel { gap: 12px; font-size: 14px; line-height: 1.5; }
-.results-rail .version-list { margin-top: 8px; }
+/* The panel and the cards beside it share one padding, one heading and full-width buttons. */
+.results-extra .card, .results-layout > .simulator { padding: 20px; }
+:is(.results-extra, .results-layout > .simulator) .card-title { margin: 0; font-size: 15px; font-weight: 600; }
+.results-extra .review-panel { gap: 12px; font-size: 14px; line-height: 1.5; }
 .simulator-score { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin: 12px 0 2px; }
 .simulator-score b { color: var(--risk-color); font-size: 42px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 .simulator-score .risk-label { font-weight: 600; }
@@ -389,11 +383,14 @@ textarea::placeholder { color: var(--muted); }
 .safeguard-toggle input:checked { background: var(--brand); }
 .safeguard-toggle input:checked::after { transform: translateX(16px); }
 
-.disclosure summary { display: inline-flex; align-items: center; gap: 6px; color: var(--brand); font-size: 13px; font-weight: 600; cursor: pointer; list-style: none; }
-.disclosure summary::-webkit-details-marker { display: none; }
-.disclosure summary::before { content: "▸" / ""; transition: transform .18s; }
-.disclosure[open] summary::before { transform: rotate(90deg); }
+/* Disclosures and detail rows share one chevron: before the label in a disclosure, at the end of a row. */
+:is(.disclosure, .detail-row) summary { cursor: pointer; list-style: none; }
+:is(.disclosure, .detail-row) summary::-webkit-details-marker { display: none; }
+.disclosure summary::before, .detail-row summary::after { content: "▸" / ""; transition: transform .18s; }
+.disclosure[open] summary::before, .detail-row details[open] summary::after { transform: rotate(90deg); }
+.disclosure summary { display: inline-flex; align-items: center; gap: 6px; color: var(--brand); font-size: 13px; font-weight: 600; }
 .disclosure summary:hover { color: var(--brand-hover); }
+.review-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 
 .summary summary { font-weight: 600; cursor: pointer; }
 .summary summary:hover { color: var(--brand); }
@@ -423,7 +420,7 @@ a.primary, a.secondary, a.destructive { display: inline-flex; align-items: cente
 .confirm-dialog::backdrop { background: var(--scrim); }
 .confirm-dialog .confirm-panel { margin: 0; }
 .confirm-dialog .error { margin-top: 12px; }
-.version-list { list-style: none; margin: 0; padding: 0; }
+.version-list { list-style: none; margin: 8px 0 0; padding: 0; }
 .version-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
 .version-list li:first-child { border-top: 0; }
 .version-list a { color: var(--brand); font-weight: 600; }
