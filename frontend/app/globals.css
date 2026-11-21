@@ -367,12 +367,16 @@ textarea::placeholder { color: var(--muted); }
   }
   html:has(.results-layout .simulator) { scroll-padding-top: calc(var(--simulator-height, 0px) + 24px); }
 }
-.simulator h3 { margin: 0; color: var(--muted); font-size: 14px; font-weight: 500; }
-.simulator-score { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin: 8px 0 2px; }
+/* Rail cards share one padding, one heading and full-width buttons. */
+.results-rail .card { padding: 20px; }
+.results-rail .card-title { margin: 0; font-size: 15px; font-weight: 600; }
+.results-rail .review-panel { gap: 12px; font-size: 14px; line-height: 1.5; }
+.results-rail .version-list { margin-top: 8px; }
+.simulator-score { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin: 12px 0 2px; }
 .simulator-score b { color: var(--risk-color); font-size: 42px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 .simulator-score .risk-label { font-weight: 600; }
 .simulator-delta { margin: 0; color: var(--muted); font-size: 13px; }
-.simulator-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.simulator-actions { display: grid; gap: 8px; margin-top: 16px; }
 .simulator-actions button, .simulator-note button { min-height: 36px; padding: 0 14px; }
 .simulator-limit { margin: 12px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
 .simulator-note { margin: 0; color: var(--muted); font-size: 14px; }
@@ -420,11 +424,11 @@ a.primary, a.secondary, a.destructive { display: inline-flex; align-items: cente
 .confirm-dialog .confirm-panel { margin: 0; }
 .confirm-dialog .error { margin-top: 12px; }
 .version-list { list-style: none; margin: 0; padding: 0; }
-.version-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.version-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; }
 .version-list li:first-child { border-top: 0; }
-.version-list a { min-width: 84px; color: var(--brand); font-weight: 600; }
+.version-list a { color: var(--brand); font-weight: 600; }
 .version-list a[aria-current="page"] { color: var(--ink); text-decoration: none; }
-.version-list time { margin-left: auto; color: var(--muted); }
+.version-meta { display: flex; flex-wrap: wrap; gap: 0 10px; grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
 /* The title link stretches over its row, so the whole row is one click target with one tab stop. */
 .register-table tbody tr { position: relative; transition: background .18s; }
 .register-table tbody tr:hover { background: var(--surface-hover); }
@@ -503,7 +507,6 @@ footer { display: flex; justify-content: space-between; align-items: center; gap
   .register-actions .row-action { margin-left: -12px; }
   .account-email { display: none; }
   .account-trigger { padding-right: 8px; }
-  .version-list time { margin-left: 0; }
   /* The step list already marks the current step, so the progress card is dropped to save height. */
   .header-chips, .nav-label, .progress-card { display: none; }
   .page-header { margin: 8px 0 18px; }

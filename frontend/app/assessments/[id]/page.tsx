@@ -51,8 +51,7 @@ export default async function SavedAssessment(props: AssessmentPageProps) {
                     <Link href={assessmentPath(entry.assessmentId, entry.version)}
                       aria-current={entry.version === selected.version ? "page" : undefined}>Version {entry.version}</Link>
                     <span className="risk-label">{RISK_LABELS[entry.result.level]} {entry.result.score}</span>
-                    <span>{STATUS_LABELS[entry.status]}</span>
-                    <LocalTime value={entry.savedAt} />
+                    <span className="version-meta"><span>{STATUS_LABELS[entry.status]}</span><LocalTime value={entry.savedAt} /></span>
                   </li>
                 ))}
               </ol>

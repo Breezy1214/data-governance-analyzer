@@ -136,7 +136,7 @@ function SimulatorPanel({ simulation, applied, onApplyPlan, onClear }: {
 
   return (
     <section ref={panel} className="card simulator" aria-labelledby="simulator-heading" data-risk={current.level.toLowerCase()}>
-      <h3 id="simulator-heading">What-if score</h3>
+      <h3 className="card-title" id="simulator-heading">What-if score</h3>
       <p className="simulator-score">
         <b aria-hidden="true">{shown}</b>
         <span key={current.level} className="risk-label level-change">{RISK_LABELS[current.level]} risk</span>
