@@ -13,77 +13,111 @@ and contracts.
 
 from __future__ import annotations
 
-import json
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.scoring.models import (
     AssessmentRequest,
+    CatalogSource,
+    DataType,
     Obligation,
     ObligationResult,
-    ObligationSource,
+    Purpose,
+    SubjectLocation,
 )
+from app.scoring.rules import duplicates
 
-__all__ = [
-    "CATALOG_DIR",
-    "CURRENT_OBLIGATIONS_VERSION",
-    "Obligation",
-    "ObligationResult",
-    "ObligationSource",
-    "map_obligations",
-]
+__all__ = ["CATALOG_DIR", "CURRENT_OBLIGATIONS_VERSION", "ObligationCatalog", "map_obligations"]
 
 CATALOG_DIR = Path(__file__).parent / "obligation_catalog"
 CURRENT_OBLIGATIONS_VERSION = "1.0"
 
 
-# Cached because a published catalog version is immutable: v1.0 means the same five
-# entries forever, and a change ships as a new version file. Editing one in place during
-# development needs a process restart to take effect.
+class ObligationClause(BaseModel):
+    """
+    One clause of an ``anyOf``. Every key present must match; an absent key is not a
+    constraint. ``dataTypes`` is a multi-select, so one shared value is enough, while
+    ``purpose`` is a single answer that must be one of the values listed.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    dataTypes: tuple[DataType, ...] | None = None
+    purpose: tuple[Purpose, ...] | None = None
+
+    def matches(self, request: AssessmentRequest) -> bool:
+        if self.dataTypes is not None and not set(self.dataTypes) & set(request.dataTypes):
+            return False
+        return self.purpose is None or request.purpose in self.purpose
+
+
+class ObligationConditions(BaseModel):
+    """
+    ANDed; an omitted condition is not a constraint. With no ``subjectLocations`` an entry
+    is jurisdiction-independent; otherwise one place the user picked must be listed, so
+    "notSure" matches only the entry written for an unknown jurisdiction. With ``anyOf``,
+    at least one clause must hold: living in the EU is not by itself a reason for a DPIA.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    subjectLocations: tuple[SubjectLocation, ...] = ()
+    anyOf: tuple[ObligationClause, ...] = ()
+
+    def met_by(self, request: AssessmentRequest) -> bool:
+        if self.subjectLocations and not set(self.subjectLocations) & set(request.subjectLocations):
+            return False
+        return not self.anyOf or any(clause.matches(request) for clause in self.anyOf)
+
+
+class CatalogObligation(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    id: str = Field(min_length=1)
+    # Anything not "required" is reported as recommended, so a typo understates a duty
+    # rather than inventing a legal obligation.
+    status: str = Field(min_length=1)
+    title: str = Field(min_length=1)
+    summary: str = Field(min_length=1)
+    whyItApplies: str = Field(min_length=1)
+    deadline: str = Field(min_length=1)
+    sourceIds: tuple[str, ...] = ()
+    verified: bool = False
+    conditions: ObligationConditions = ObligationConditions()
+
+
+class ObligationCatalog(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    version: str
+    approvalStatus: Literal["pending", "approved"]
+    source: str
+    sourcesCheckedOn: str
+    disclaimer: str = Field(min_length=1)
+    sources: dict[str, CatalogSource]
+    obligations: tuple[CatalogObligation, ...] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def validate_references(self) -> ObligationCatalog:
+        repeated = duplicates(tuple(entry.id for entry in self.obligations))
+        if repeated:
+            raise ValueError(f"Duplicate obligation IDs: {repeated}")
+        for entry in self.obligations:
+            unknown = set(entry.sourceIds) - self.sources.keys()
+            if unknown:
+                raise ValueError(f"{entry.id} cites unknown sources: {unknown}")
+        return self
+
+
+# A published catalog version is immutable; a change ships as a new version file.
 @lru_cache(maxsize=4)
-def _catalog(version: str) -> dict:
+def _catalog(version: str) -> ObligationCatalog:
     path = CATALOG_DIR / f"v{version}.json"
     if not path.is_file():
         raise ValueError(f"Unknown obligations catalog version: {version!r}")
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
-def _clause_matches(clause: dict, request: AssessmentRequest) -> bool:
-    """
-    One clause of an ``anyOf``. Every key present must match; an absent key is not a
-    constraint. The two keys match differently because the answers differ in shape:
-    ``dataTypes`` is a multi-select, so one shared value is enough, while ``purpose``
-    is a single answer that must be one of the values the clause lists.
-    """
-    if "dataTypes" in clause and not set(clause["dataTypes"]) & set(request.dataTypes):
-        return False
-    return not ("purpose" in clause and request.purpose not in clause["purpose"])
-
-
-def _applies(entry: dict, request: AssessmentRequest) -> bool:
-    """
-    Whether this entry's conditions are met. Conditions are ANDed; a condition the entry
-    omits is not a constraint, so an entry with no conditions at all applies to everyone.
-
-    That default is deliberate: it is how a duty that holds regardless of where the
-    subjects live can be written, and it means a malformed entry over-reports rather than
-    silently disappearing. The catalog has no such entry today.
-    """
-    conditions = entry.get("conditions", {})
-
-    # An entry with no subjectLocations clause is jurisdiction-independent. Otherwise one
-    # of the places the user picked must be among the ones the entry names: answering
-    # "notSure" therefore matches only the entry written for an unknown jurisdiction.
-    wanted_locations = set(conditions.get("subjectLocations", []))
-    if wanted_locations and not wanted_locations & set(request.subjectLocations):
-        return False
-
-    # anyOf is the "and the use case looks like this" half: when present, at least one
-    # clause must hold. All four statutory entries use it, because living in the EU is not
-    # by itself a reason to run a DPIA. JURISDICTION_UNKNOWN omits it on purpose: it fires
-    # on the jurisdiction alone, since it is a prompt to answer the question, not a duty.
-    any_of = conditions.get("anyOf")
-    return not (any_of and not any(_clause_matches(clause, request) for clause in any_of))
+    catalog = ObligationCatalog.model_validate_json(path.read_text(encoding="utf-8"))
+    if catalog.version != version:
+        raise ValueError("Obligations catalog filename and declared version disagree")
+    return catalog
 
 
 def map_obligations(
@@ -93,43 +127,27 @@ def map_obligations(
     """
     The documented assessments this use case triggers, split by strength of claim.
 
-    Pure lookup over the catalog: same answers in, same obligations out, with no model
-    and nothing inferred at request time. ``version`` is a parameter so a saved assessment
-    can be re-read against the catalog it was produced under rather than today's.
+    Pure lookup over the catalog: same answers in, same obligations out. ``version`` is a
+    parameter so a saved assessment can be re-read against the catalog it was produced under.
     """
     catalog = _catalog(version)
-    sources = catalog["sources"]
-
     required: list[Obligation] = []
     recommended: list[Obligation] = []
 
-    for entry in catalog["obligations"]:
-        # Fail closed on verification: an entry whose citations nobody has checked is an
-        # unverified legal claim, so it is withheld even if its conditions match. This is
-        # checked before _applies so an unverified entry costs nothing to skip.
-        if not entry.get("verified") or not _applies(entry, request):
+    for entry in catalog.obligations:
+        # Fail closed: an unverified entry is withheld even if its conditions match.
+        if not entry.verified or not entry.conditions.met_by(request):
             continue
-
         obligation = Obligation(
-            id=entry["id"],
-            status=entry["status"],
-            title=entry["title"],
-            summary=entry["summary"],
-            whyItApplies=entry["whyItApplies"],
-            deadline=entry["deadline"],
-            # Sources are stored once and referenced by id, so two entries citing the
-            # same statute cannot drift apart. A missing id is a KeyError on purpose:
-            # shipping an obligation with a dangling citation is worse than failing here.
-            sources=[ObligationSource(**sources[key]) for key in entry.get("sourceIds", [])],
+            **entry.model_dump(exclude={"sourceIds", "verified", "conditions"}),
+            sources=[catalog.sources[key] for key in entry.sourceIds],
         )
-        # Anything not explicitly "required" is treated as merely recommended, so a typo
-        # in the catalog understates the duty rather than inventing a legal obligation.
-        (required if entry["status"] == "required" else recommended).append(obligation)
+        (required if entry.status == "required" else recommended).append(obligation)
 
     return ObligationResult(
-        obligationsVersion=catalog["version"],
-        obligationsCheckedOn=catalog["sourcesCheckedOn"],
-        obligationsDisclaimer=catalog["disclaimer"],
+        obligationsVersion=catalog.version,
+        obligationsCheckedOn=catalog.sourcesCheckedOn,
+        obligationsDisclaimer=catalog.disclaimer,
         requiredObligations=required,
         recommendedObligations=recommended,
     )

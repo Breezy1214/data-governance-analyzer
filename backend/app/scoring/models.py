@@ -106,12 +106,13 @@ class RecommendationResult(BaseModel):
     recommendations: list[Recommendation]
 
 
-class ObligationSource(BaseModel):
-    """A primary source an obligation cites."""
+class CatalogSource(BaseModel):
+    """A primary source a catalog entry cites. Rendered as a link, so HTTPS only."""
 
-    publisher: str
-    title: str
-    url: str
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    publisher: str = Field(min_length=1)
+    title: str = Field(min_length=1)
+    url: str = Field(pattern=r"^https://")
 
 
 class Obligation(BaseModel):
@@ -123,7 +124,7 @@ class Obligation(BaseModel):
     summary: str
     whyItApplies: str
     deadline: str
-    sources: list[ObligationSource]
+    sources: list[CatalogSource]
 
 
 class ObligationResult(BaseModel):
@@ -140,15 +141,8 @@ class ObligationResult(BaseModel):
     recommendedObligations: list[Obligation]
 
 
-class ScoredAssessment(RecommendationResult):
+class ScoredAssessment(RecommendationResult, ObligationResult):
     """Deterministic scoring output with full attribution."""
-
-    # Populated from the obligations catalog; see app/scoring/obligations.py.
-    obligationsVersion: str = ""
-    obligationsCheckedOn: str = ""
-    obligationsDisclaimer: str = ""
-    requiredObligations: list[Obligation] = Field(default_factory=list)
-    recommendedObligations: list[Obligation] = Field(default_factory=list)
 
     schemaVersion: str
     rulesVersion: str

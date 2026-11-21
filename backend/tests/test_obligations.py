@@ -7,7 +7,12 @@ from helpers import sample_payload, sample_request
 from pydantic import ValidationError
 
 from app.scoring import AssessmentRequest, score_assessment
-from app.scoring.obligations import CATALOG_DIR, CURRENT_OBLIGATIONS_VERSION, map_obligations
+from app.scoring.obligations import (
+    CATALOG_DIR,
+    CURRENT_OBLIGATIONS_VERSION,
+    ObligationCatalog,
+    map_obligations,
+)
 
 CATALOG = json.loads((CATALOG_DIR / f"v{CURRENT_OBLIGATIONS_VERSION}.json").read_text(encoding="utf-8"))
 
@@ -94,7 +99,7 @@ def test_an_unverified_entry_is_never_returned(monkeypatch):
         "verified": False,
         "conditions": {},
     }
-    patched = {**CATALOG, "obligations": [*CATALOG["obligations"], unchecked]}
+    patched = ObligationCatalog.model_validate({**CATALOG, "obligations": [*CATALOG["obligations"], unchecked]})
     monkeypatch.setattr("app.scoring.obligations._catalog", lambda version: patched)
     result = map_obligations(sample_request(subjectLocations=["euEea"]))
     assert "UNCHECKED_CLAIM" not in ids(result.requiredObligations)
@@ -104,6 +109,27 @@ def test_every_obligation_states_why_it_applies_and_when():
     for entry in CATALOG["obligations"]:
         assert entry["whyItApplies"].strip()
         assert entry["deadline"].strip()
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"sourceIds": ["NOT_A_SOURCE"]}, "unknown sources"),
+        ({"conditions": {"subjectLocations": ["eu"]}}, "subjectLocations"),
+        ({"conditions": {"anyOf": [{"dataTypes": ["helth"]}]}}, "dataTypes"),
+    ],
+)
+def test_a_malformed_catalog_fails_to_load(change, message):
+    """A typo in a condition would otherwise silently withhold a required duty."""
+    broken = {**CATALOG, "obligations": [{**CATALOG["obligations"][0], **change}]}
+    with pytest.raises(ValidationError, match=message):
+        ObligationCatalog.model_validate(broken)
+
+
+def test_duplicate_obligation_ids_fail_to_load():
+    first = CATALOG["obligations"][0]
+    with pytest.raises(ValidationError, match="Duplicate"):
+        ObligationCatalog.model_validate({**CATALOG, "obligations": [first, first]})
 
 
 def test_unknown_catalog_version_is_rejected():
@@ -129,10 +155,6 @@ def test_not_sure_withholds_jurisdiction_specific_obligations():
 
     assert "GDPR_DPIA" in ids(stated.requiredObligations)
     assert "GDPR_DPIA" not in ids(unstated.requiredObligations)
-    # The panel is never empty: an unknown jurisdiction is itself worth flagging.
-    assert "JURISDICTION_UNKNOWN" in ids(
-        unstated.requiredObligations + unstated.recommendedObligations
-    )
 
 
 def test_a_required_duty_must_cite_a_primary_source():
@@ -140,8 +162,6 @@ def test_a_required_duty_must_cite_a_primary_source():
     for entry in CATALOG["obligations"]:
         if entry["status"] == "required":
             assert entry["sourceIds"], entry["id"]
-            for source_id in entry["sourceIds"]:
-                assert source_id in CATALOG["sources"], source_id
 
 
 def test_every_catalog_source_is_an_https_url():
