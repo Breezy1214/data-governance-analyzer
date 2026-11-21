@@ -1,7 +1,7 @@
 import type { AssessmentInput, AssessmentResult, Obligation, Recommendation, RiskLevel } from "@/lib/assessment";
 import { DATA_TYPE_LABELS, PURPOSE_LABELS, RISK_THRESHOLDS, hasObligations, subjectLocationText } from "@/lib/assessment";
 import {
-  BASED_ON_LABEL, EVERY_ASSESSMENT_LABEL, NOT_A_LEGAL_OPINION, OBLIGATIONS_HEADING, REFERENCE_HEADING, formatCheckedOn,
+  EVERY_ASSESSMENT_LABEL, NOT_A_LEGAL_OPINION, OBLIGATIONS_HEADING, REFERENCE_HEADING, formatCheckedOn,
 } from "@/lib/report";
 import { LocalTime } from "./LocalTime";
 
@@ -64,7 +64,7 @@ export function ScoreBreakdown({ result }: { result: AssessmentResult }) {
   // Bars share one scale, the heaviest rule in this result's rules version, so their lengths compare.
   // Results saved before the API sent that scale fall back to their own heaviest factor.
   const factorScale = result.maxFactorPoints ?? Math.max(1, ...result.factors.map((factor) => factor.points));
-  return (
+  return <>
     <div className="result-grid">
       <div className="card score-card">
         <h3 className="card-title">Overall risk score</h3>
@@ -91,62 +91,94 @@ export function ScoreBreakdown({ result }: { result: AssessmentResult }) {
         </ul>
       </div>
     </div>
+    <Limitations items={result.limitations} />
+  </>;
+}
+
+function Limitations({ items }: { items: string[] }) {
+  return items.length > 0 && (
+    <div className="limitations" role="note">
+      <h3>Specialist review</h3>
+      {items.map((item) => <p key={item}>{item}</p>)}
+    </div>
   );
 }
 
-export function RecommendationsView({ result, order = result.recommendations, toolbar, safeguard }: {
-  result: AssessmentResult;
-  /** The same recommendations, possibly re-sorted; numbering keeps each one's priority. */
-  order?: Recommendation[];
-  toolbar?: React.ReactNode;
-  /** The what-if control for a recommendation, if it has one. */
-  safeguard?: (item: Recommendation) => React.ReactNode;
-}) {
-  return <>
-    <div className="card">
-      <div className="outcome-head">
-        <b className="risk-label risk-pill">{result.level} RISK · {result.score}/100</b>
-        <span className="outcome-counts">
-          {result.recommendations.length} recommendations
-        </span>
+/** The verdict at the top of the recommendations: the score, what it means, and what needs a specialist. */
+export function ResultVerdict({ result }: { result: AssessmentResult }) {
+  return (
+    <div className="card verdict">
+      <ScoreRing score={result.score} />
+      <div>
+        <p className="verdict-level risk-label">{RISK_LABELS[result.level]} risk</p>
+        <p className="verdict-guidance">{result.guidance}</p>
       </div>
-      <p className="outcome-guidance">{result.guidance}</p>
-      {result.limitations.length > 0 && <div className="limitations"><h3>Specialist review required</h3>{result.limitations.map((item) => <p key={item}>{item}</p>)}</div>}
+      <Limitations items={result.limitations} />
     </div>
+  );
+}
 
-    <div className="card safeguards">
-      <h3 className="card-title">Recommended actions</h3>
-      {toolbar}
-      <ol className="recommendation-list">
-        {order.map((item) => (
-          <li key={item.id}>
-            <span className="recommendation-index">{String(item.priority).padStart(2, "0")}</span>
-            <div>
-              <h4>{item.title}</h4>
-              <p className="recommendation-action">{item.action}</p>
-              {safeguard?.(item)}
-              <ReferenceList items={item.references.map((reference) => ({
-                lead: reference.statement, title: reference.sourceTitle, url: reference.sourceUrl,
-              }))} />
-              <details className="recommendation-why">
-                <summary>Why this applies</summary>
-                <div>
-                  <p>{item.rationale}</p>
-                  {item.basedOn.length > 0 ? (
-                    <div className="recommendation-trace">
-                      <b>{BASED_ON_LABEL}</b>
-                      <ul>{item.basedOn.map((label) => <li key={label}>{label}</li>)}</ul>
-                    </div>
-                  ) : <p>{EVERY_ASSESSMENT_LABEL}</p>}
-                </div>
-              </details>
-            </div>
-          </li>
-        ))}
-      </ol>
-      <p className="method-note">Recommendation catalog v{result.mappingVersion}: {result.mappingApprovalStatus === "approved" ? "approved" : "approval pending"}. Sources checked {formatCheckedOn(result.sourcesCheckedOn)}.</p>
-    </div>
-  </>;
+/** What the what-if simulator adds to a recommendation that changes a scored answer. */
+export type SafeguardParts = { toggle: React.ReactNode; points: React.ReactNode; change: string; applied: boolean };
+
+/** A row that shows only its title until opened, so a long list stays scannable. */
+function DetailRow({ title, level = 4, meta, lead, children, applied }: {
+  title: string;
+  level?: 4 | 5;
+  meta?: React.ReactNode;
+  lead?: React.ReactNode;
+  children: React.ReactNode;
+  applied?: boolean;
+}) {
+  const Heading = level === 5 ? "h5" : "h4";
+  return (
+    <li className="detail-row" data-applied={applied || undefined}>
+      {lead}
+      <details>
+        <summary><Heading>{title}</Heading>{meta && <span className="detail-row-meta">{meta}</span>}</summary>
+        <div className="detail-row-body">{children}</div>
+      </details>
+    </li>
+  );
+}
+
+function RecommendationRow({ item, parts }: { item: Recommendation; parts: SafeguardParts | null }) {
+  return (
+    <DetailRow title={item.title} meta={parts?.points} lead={parts?.toggle} applied={parts?.applied}>
+      <p>{item.action}</p>
+      <dl className="detail-list">
+        {parts && <div><dt>Changes your answer</dt><dd>{parts.change}</dd></div>}
+        <div><dt>Why it applies</dt><dd>{item.rationale}</dd></div>
+        <div><dt>Based on</dt><dd>{item.basedOn.length > 0 ? item.basedOn.join("; ") : EVERY_ASSESSMENT_LABEL}</dd></div>
+      </dl>
+      <ReferenceList items={item.references.map((reference) => ({
+        lead: reference.statement, title: reference.sourceTitle, url: reference.sourceUrl,
+      }))} />
+    </DetailRow>
+  );
+}
+
+/**
+ * Recommendations split by what they do: those that lower the score (with the simulator's switches)
+ * and the rest. Without a simulator they form one list.
+ */
+export function RecommendationsView({ result, order = result.recommendations, safeguard }: {
+  result: AssessmentResult;
+  order?: Recommendation[];
+  safeguard?: (item: Recommendation) => SafeguardParts | null;
+}) {
+  const rows = order.map((item) => ({ item, parts: safeguard?.(item) ?? null }));
+  const lowering = rows.filter((row) => row.parts);
+  const others = rows.filter((row) => !row.parts);
+  const list = (group: typeof rows) => (
+    <ul className="detail-rows">{group.map(({ item, parts }) => <RecommendationRow key={item.id} item={item} parts={parts} />)}</ul>
+  );
+  return (
+    <section className="card actions-card" aria-label="Recommended actions">
+      {lowering.length > 0 && <><h3 className="card-title">Lowers the score</h3>{list(lowering)}</>}
+      {others.length > 0 && <><h3 className="card-title">{lowering.length > 0 ? "Also needed" : "Recommended actions"}</h3>{list(others)}</>}
+    </section>
+  );
 }
 
 /** One strength of claim, Required or Recommended, kept as separate lists so the two never blur together. */
@@ -154,17 +186,16 @@ function ObligationList({ heading, items }: { heading: string; items: Obligation
   return items.length > 0 && (
     <div className="obligation-group">
       <h4>{heading}</h4>
-      <ul className="obligation-list">
+      <ul className="detail-rows">
         {items.map((item) => (
-          <li key={item.id}>
-            <h5>{item.title}</h5>
+          <DetailRow key={item.id} title={item.title} level={5}>
             <p>{item.summary}</p>
-            <dl className="obligation-meta">
+            <dl className="detail-list">
               <div><dt>Why it applies</dt><dd>{item.whyItApplies}</dd></div>
               <div><dt>Deadline</dt><dd>{item.deadline}</dd></div>
             </dl>
             <ReferenceList items={item.sources.map(({ publisher, title, url }) => ({ lead: publisher, title, url }))} />
-          </li>
+          </DetailRow>
         ))}
       </ul>
     </div>
@@ -232,7 +263,13 @@ export function AssessmentRecord({ input, result, description = input.descriptio
         )}
         {status && <div><dt>Status</dt><dd>{status}</dd></div>}
         <div><dt>Scoring rules version</dt><dd>{result.rulesVersion}</dd></div>
-        <div><dt>Recommendation catalog version</dt><dd>{result.mappingVersion}</dd></div>
+        <div>
+          <dt>Recommendation catalog</dt>
+          <dd>
+            v{result.mappingVersion}, {result.mappingApprovalStatus === "approved" ? "approved" : "approval pending"};
+            sources checked {formatCheckedOn(result.sourcesCheckedOn)}
+          </dd>
+        </div>
         <div><dt>API version</dt><dd>{result.apiVersion}</dd></div>
         <div><dt>Assessed</dt><dd><LocalTime value={result.assessedAt} /></dd></div>
       </dl>

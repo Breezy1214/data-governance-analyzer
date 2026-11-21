@@ -45,7 +45,7 @@ import { bindDraft } from "@/lib/auth-client";
 import { Brand, Icon, IconName } from "@/components/Icons";
 import { ConfirmPanel } from "@/components/ConfirmPanel";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { AssessmentRecord, ObligationsView, ScoreBreakdown } from "@/components/AssessmentResultView";
+import { AssessmentRecord, ObligationsView, ResultVerdict, ScoreBreakdown } from "@/components/AssessmentResultView";
 import { SafeguardSimulator } from "@/components/SafeguardSimulator";
 import { SIMULATIONS_ENDPOINT, type SimulatedPlan } from "@/lib/simulation";
 
@@ -655,13 +655,14 @@ export function AssessmentWizard({
               className="step-panel"
               data-risk={result.level.toLowerCase()}
             >
-              <h2 ref={mainHeading} tabIndex={-1}>Controls before approval.</h2>
-              {scoredAnswers && <SafeguardSimulator input={scoredAnswers} result={result} endpoint={simulationEndpoint} onPlanChange={setSimulated} />}
-
-              {/* Outside the scoredAnswers guard: the panel comes from the result; the answers only name the jurisdiction. */}
-              <ObligationsView input={scoredAnswers ?? undefined} result={result} />
-
-              {scoredAnswers && <AssessmentRecord input={scoredAnswers} result={result} />}
+              <h2 ref={mainHeading} tabIndex={-1}>What to do before approval</h2>
+              <ResultVerdict result={result} />
+              {scoredAnswers ? (
+                <SafeguardSimulator input={scoredAnswers} result={result} endpoint={simulationEndpoint} onPlanChange={setSimulated}>
+                  <ObligationsView input={scoredAnswers} result={result} />
+                  <AssessmentRecord input={scoredAnswers} result={result} />
+                </SafeguardSimulator>
+              ) : <ObligationsView result={result} />}
               {saveStatus}
               {reportError && <p className="error" role="alert">{reportError}</p>}
               {confirmingReset && (

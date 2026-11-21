@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LocalTime } from "./LocalTime";
-import { type AssessmentStatus, STATUS_LABELS } from "@/lib/register";
+import type { AssessmentStatus } from "@/lib/register";
 import {
   DECISION_LABELS, EVENT_LABELS, type ReviewContext, type ReviewDecision, type ReviewEvent, type ReviewWorkspace,
   postReview, reviewActions,
@@ -48,10 +48,7 @@ export function ReviewControls({ versionId, status, context, isOwner, workspaces
 
   return (
     <section className="card review-panel" aria-labelledby={`${id}-heading`}>
-      <div className="review-head">
-        <h3 className="card-title" id={`${id}-heading`}>Review</h3>
-        <span className="badge badge-neutral">{STATUS_LABELS[status]}</span>
-      </div>
+      <h3 className="card-title" id={`${id}-heading`}>Review</h3>
       <StatusLine status={status} isOwner={isOwner} latest={latest} workspace={context.workspaceId ? chosen : undefined} />
       {actions.length > 0 && chosen?.reviewers === 0 && <NoReviewer name={chosen.name} />}
       {needsWorkspace ? (
@@ -67,7 +64,7 @@ export function ReviewControls({ versionId, status, context, isOwner, workspaces
           </label>
         )}
         <label className="text-field" htmlFor={`${id}-note`}>
-          <span>{isOwner ? "Note for the reviewer" : "Comment"} {!isOwner && <b className="badge">Required</b>}</span>
+          <span>{isOwner ? "Note for the reviewer" : "Comment"}</span>
           <textarea id={`${id}-note`} value={note} maxLength={2000} disabled={pending !== null}
             placeholder="Kept in the history. Leave out personal data." onChange={(event) => setNote(event.target.value)} />
         </label>

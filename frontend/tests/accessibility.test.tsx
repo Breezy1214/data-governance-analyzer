@@ -196,7 +196,7 @@ describe("assessment flow accessibility", () => {
     await expectNoViolations(container);
     fireEvent.click(screen.getByRole("button", { name: /see recommendations/i }));
 
-    await screen.findByText(/controls before approval/i);
+    await screen.findByText(/what to do before approval/i);
     await expectNoViolations(container);
   });
 
@@ -206,19 +206,19 @@ describe("assessment flow accessibility", () => {
     fireEvent.click(screen.getByRole("button", { name: /assess risk/i }));
     await screen.findByText(/what drives this score/i);
     fireEvent.click(screen.getByRole("button", { name: /see recommendations/i }));
-    await screen.findByText(/controls before approval/i);
+    await screen.findByText(/what to do before approval/i);
 
     const [reference] = assessmentResult.recommendations[0].references;
     const link = screen.getByRole("link", { name: new RegExp(`Source: ${reference.sourceTitle.slice(0, 13)}`) });
     expect(link.getAttribute("href")).toBe(reference.sourceUrl);
     expect(link.getAttribute("rel")).toBe("noopener noreferrer");
 
-    expect(screen.getByText(/HIGH RISK · 100\/100/i)).toBeTruthy();
+    expect(screen.getByText("High risk")).toBeTruthy();
     assessmentResult.recommendations.forEach((recommendation) => {
       expect(screen.getByText(recommendation.title)).toBeTruthy();
       expect(screen.getByText(recommendation.rationale, { exact: false })).toBeTruthy();
     });
-    expect(screen.getAllByText(/Based on your answers:/i)).toHaveLength(2);
+    expect(screen.getAllByText("Based on")).toHaveLength(assessmentResult.recommendations.length);
     expect(screen.getByText("Applies to every assessment.")).toBeTruthy();
   });
 
@@ -305,7 +305,7 @@ describe("demo UX traps", () => {
     const { container } = render(<AssessmentWizard />);
     await reachResults();
     fireEvent.click(screen.getByRole("button", { name: /see recommendations/i }));
-    await screen.findByText(/controls before approval/i);
+    await screen.findByText(/what to do before approval/i);
 
     const startOver = screen.getByRole("button", { name: "Start over" });
     fireEvent.click(startOver);
@@ -316,7 +316,7 @@ describe("demo UX traps", () => {
 
     fireEvent.click(within(prompt).getByRole("button", { name: /keep my assessment/i }));
     expect(screen.queryByRole("group", { name: "Start over?" })).toBeNull();
-    expect(screen.getByText(/controls before approval/i)).toBeTruthy();
+    expect(screen.getByText(/what to do before approval/i)).toBeTruthy();
     expect(document.activeElement).toBe(startOver);
 
     fireEvent.click(startOver);
@@ -342,7 +342,7 @@ describe("demo UX traps", () => {
 
   it.each([
     ["assessment", /what drives this score/i, false],
-    ["recommendations", /controls before approval/i, true],
+    ["recommendations", /what to do before approval/i, true],
   ])("keeps the %s screen after a refresh", async (_name, heading, toRecommendations) => {
     const first = render(<AssessmentWizard />);
     // Let the mount-time draft restore finish, as it would before anyone could type.
@@ -350,7 +350,7 @@ describe("demo UX traps", () => {
     await reachResults();
     if (toRecommendations) {
       fireEvent.click(screen.getByRole("button", { name: /see recommendations/i }));
-      await screen.findByText(/controls before approval/i);
+      await screen.findByText(/what to do before approval/i);
     }
     // A refresh fires pagehide, which flushes the debounced draft save.
     act(() => { window.dispatchEvent(new Event("pagehide")); });

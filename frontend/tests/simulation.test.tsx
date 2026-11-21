@@ -7,7 +7,7 @@ import type { AssessmentResult } from "../lib/assessment";
 import { DEMO_SCENARIOS, DEMO_SIMULATION_ENDPOINT } from "../lib/demo-scenarios";
 import { SIMULATION_HEADING, buildReportModel, downloadAssessmentReport, renderAssessmentPdf } from "../lib/report";
 import {
-  SIMULATIONS_ENDPOINT, answerChange, isSimulation, outcomeFor, planSummary, pointsRemoved, requestSimulation,
+  SIMULATIONS_ENDPOINT, answerChange, isSimulation, outcomeFor, planLimit, pointsRemoved, requestSimulation,
   simulatedPlan, simulationMatches, type Simulation,
 } from "../lib/simulation";
 import { expectNoViolations } from "./axe";
@@ -80,14 +80,13 @@ describe("simulation results", () => {
     for (const item of simulation.safeguards) expect(pointsRemoved(simulation, ids(), item.recommendationId)).toBe(item.points);
   });
 
-  it("summarizes the plan", () => {
-    expect(planSummary(simulation)).toBe("Applying these 5 safeguards brings the score from 86 to 32 (MEDIUM). "
-      + "Reaching LOW would mean changing the use case itself: its data, partners, or purpose.");
+  it("says when the best plan can't reach low risk", () => {
+    expect(planLimit(simulation)).toBe("Low risk needs changes to the data, partners, or purpose.");
     const reachable: Simulation = { ...capped, assessed: { score: 34, level: "MEDIUM" },
       outcomes: [{ score: 34, level: "MEDIUM" }, { score: 24, level: "LOW" }, { score: 26, level: "LOW" }, { score: 16, level: "LOW" }],
       plan: { applied: ["A"], score: 24, level: "LOW" } };
-    expect(planSummary(reachable)).toBe("Apply this safeguard to reach LOW risk (34 → 24).");
-    expect(planSummary({ ...reachable, plan: { ...reachable.plan, applied: ["A", "B"] } })).toMatch(/^Apply these 2 safeguards to reach LOW/);
+    expect(planLimit(reachable)).toBeNull();
+    expect(planLimit({ ...reachable, plan: { ...reachable.plan, applied: [] } })).toBeNull();
   });
 
   it("describes each answer change in the questionnaire's words", () => {
@@ -154,7 +153,7 @@ describe("the safeguard simulator", () => {
   it("re-scores as safeguards are toggled while the assessed score stays", async () => {
     stubFetch({ [DEMO_SIMULATION_ENDPOINT]: json(simulation) });
     const { container, onPlanChange } = renderSimulator();
-    const panel = await screen.findByRole("region", { name: /what-if safeguard simulator/i });
+    const panel = await screen.findByRole("region", { name: /what-if score/i });
     expect(screen.getAllByRole("switch")).toHaveLength(5);
     expect(status().textContent).toBe("Simulated score 86 out of 100, high risk.");
 
@@ -162,29 +161,27 @@ describe("the safeguard simulator", () => {
     expect(status().textContent).toBe("Simulated score 68 out of 100, high risk.");
     toggle("Limit changes of custody");
     expect(status().textContent).toBe("Simulated score 58 out of 100, medium risk.");
-    expect(within(panel).getByText("−28 points")).toBeTruthy();
-    expect(within(panel).getByText("86/100 · HIGH")).toBeTruthy();
-    expect(screen.getByText("HIGH RISK · 86/100")).toBeTruthy();
+    expect(within(panel).getByText("Down 28 from 86")).toBeTruthy();
+    expect(within(panel).getByText("Medium risk")).toBeTruthy();
     expect(onPlanChange).toHaveBeenLastCalledWith(expect.objectContaining({ source: "selected", simulated: { score: 58, level: "MEDIUM" } }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Apply this plan" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply best plan (32)" }));
     expect(status().textContent).toBe("Simulated score 32 out of 100, medium risk.");
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
     expect(status().textContent).toBe("Simulated score 86 out of 100, high risk.");
     await expectNoViolations(container);
   });
 
-  it("shows the backend's points and sorts by risk reduction", async () => {
+  it("lists score-lowering safeguards first, biggest reduction first, with the backend's points", async () => {
     stubFetch({ [DEMO_SIMULATION_ENDPOINT]: json(simulation) });
-    renderSimulator();
+    const { container } = renderSimulator();
     await screen.findByRole("region", { name: /what-if/i });
-    const titles = () => screen.getAllByRole("heading", { level: 4 }).map((item) => item.textContent).slice(1, 6);
-    expect(titles()).toEqual(["Stop handing over readable identifiers", "De-identify sensitive records",
-      "Limit changes of custody", "Verify who enforces the rules", "Agree what gets deleted afterward"]);
-    fireEvent.click(screen.getByRole("button", { name: "Biggest risk reduction" }));
-    expect(titles()).toEqual(["Stop handing over readable identifiers", "De-identify sensitive records",
+    expect(screen.getAllByRole("heading", { level: 3 }).map((item) => item.textContent))
+      .toEqual(["Lowers the score", "Also needed", "What-if score"]);
+    const titles = screen.getAllByRole("heading", { level: 4 }).map((item) => item.textContent);
+    expect(titles.slice(0, 5)).toEqual(["Stop handing over readable identifiers", "De-identify sensitive records",
       "Limit changes of custody", "Agree what gets deleted afterward", "Verify who enforces the rules"]);
-    expect(screen.getAllByText(/^−\d+ points$/).map((item) => item.textContent)).toEqual(
+    expect([...container.querySelectorAll(".detail-row-meta")].map((item) => item.textContent)).toEqual(
       ["−18 points", "−12 points", "−10 points", "−8 points", "−6 points"]);
   });
 
