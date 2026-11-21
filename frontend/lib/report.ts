@@ -6,10 +6,13 @@ import {
   ChoiceField,
   DATA_TYPE_LABELS,
   PURPOSE_LABELS,
+  Obligation,
   QUESTION_LABELS,
   REGULATION_LABELS,
   Recommendation,
   RiskLevel,
+  hasObligations,
+  subjectLocationText,
 } from "./assessment";
 import { redactSensitiveData } from "./sensitive-data";
 import type { SimulatedPlan } from "./simulation";
@@ -22,7 +25,7 @@ export const DISCLAIMER =
   "This report is decision support, not legal advice. It does not determine compliance with HIPAA, PCI DSS, GDPR, CCPA/CPRA, or any other regulation. Specialist legal, privacy, and security review may still be required.";
 
 // Attribution wording, shared by the app and the report so the two can't drift apart.
-export const BASED_ON_LABEL = "Based on your answers:";
+export const BASED_ON_LABEL = "Based on your answers";
 export const EVERY_ASSESSMENT_LABEL = "Applies to every assessment.";
 export const REFERENCE_HEADING = "Regulatory reference";
 
@@ -33,6 +36,9 @@ export type ReportSection = (
 ) & { newPage?: boolean };
 
 export const SIMULATION_HEADING = "What-if simulation: not part of this assessment";
+export const OBLIGATIONS_HEADING = "What the law requires";
+export const NOT_A_LEGAL_OPINION =
+  "That is not a legal opinion: an obligation can still apply for reasons this questionnaire does not ask about.";
 
 export type ReportModel = {
   title: string;
@@ -55,10 +61,55 @@ export function formatCheckedOn(value: string): string {
 }
 
 function recommendationText(item: Recommendation): string {
-  const basis = item.basedOn.length ? `${BASED_ON_LABEL} ${item.basedOn.join(", ")}.` : EVERY_ASSESSMENT_LABEL;
+  const basis = item.basedOn.length ? `${BASED_ON_LABEL}: ${item.basedOn.join(", ")}.` : EVERY_ASSESSMENT_LABEL;
   const references = item.references.map((entry) =>
     `${REFERENCE_HEADING}: ${entry.statement} Source: ${entry.sourceTitle}, ${entry.sourceUrl}`);
   return [item.action, `Why this applies: ${item.rationale}`, basis, ...references].join(" ");
+}
+
+/**
+ * One obligation flattened to a single list item. The PDF has no links, so each source is
+ * spelled out in full: a reader with the paper copy must still be able to reach the statute.
+ */
+function obligationText(item: Obligation): string {
+  const sources = item.sources.map((source) => `Source: ${source.publisher}, ${source.title}, ${source.url}`);
+  return [
+    `${item.title}.`,
+    item.summary,
+    `Why it applies: ${item.whyItApplies}`,
+    `Deadline: ${item.deadline}`,
+    ...sources,
+  ].join(" ");
+}
+
+/**
+ * The legal obligations pages (SCRUM-33). Omitted for a result scored before
+ * schema 3.1 carried them, so a reader never reads silence as "nothing applies".
+ */
+function obligationSections(result: AssessmentResult): ReportSection[] {
+  if (!hasObligations(result)) return [];
+  const { requiredObligations: required, recommendedObligations: recommended } = result;
+  const intro: ReportSection = {
+    heading: OBLIGATIONS_HEADING,
+    kind: "paragraph",
+    newPage: true,
+    body: `${result.obligationsDisclaimer} Obligations catalog v${result.obligationsVersion}. `
+      + `Citations checked ${formatCheckedOn(result.obligationsCheckedOn)}.`,
+  };
+  if (required.length === 0 && recommended.length === 0) {
+    return [intro, {
+      heading: "No documented assessment was triggered",
+      kind: "paragraph",
+      body: `No entry in this catalog version is triggered by these answers. ${NOT_A_LEGAL_OPINION}`,
+    }];
+  }
+  const groups: [string, Obligation[]][] = [
+    ["Required: the jurisdiction obliges a documented assessment", required],
+    ["Recommended: advised, but not obligatory on these answers", recommended],
+  ];
+  return [intro, ...groups.filter(([, items]) => items.length > 0).map(([heading, items]): ReportSection => ({
+    heading, kind: "list", ordered: true, items: items.map(obligationText),
+  }))];
 }
 
 function signOffSection(approval: ReviewEvent): ReportSection {
@@ -97,6 +148,10 @@ export function buildReportModel(
           label: QUESTION_LABELS.regulations,
           value: input.regulations.map((item) => REGULATION_LABELS[item]).join(", ") || "Not answered",
         },
+        {
+          label: QUESTION_LABELS.subjectLocations,
+          value: subjectLocationText(input.subjectLocations) || "Not answered",
+        },
       ],
     },
     {
@@ -131,6 +186,8 @@ export function buildReportModel(
     });
   }
 
+  sections.push(...obligationSections(result));
+
   if (signOff) sections.push(signOffSection(signOff));
   if (simulated) sections.push(...simulationSections(simulated));
 
@@ -144,6 +201,7 @@ export function buildReportModel(
       { label: "Recommendation catalog version", value: result.mappingVersion },
       { label: "Catalog approval", value: result.mappingApprovalStatus === "approved" ? "Approved" : "Approval pending" },
       { label: "Sources checked", value: formatCheckedOn(result.sourcesCheckedOn) },
+      ...(hasObligations(result) ? [{ label: "Obligations catalog version", value: result.obligationsVersion }] : []),
     ],
     risk: { level: result.level, score: result.score },
     sections,

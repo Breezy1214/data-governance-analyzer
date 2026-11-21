@@ -21,10 +21,13 @@ import {
   Purpose,
   REGULATION_LABELS,
   Regulation,
+  SUBJECT_LOCATION_LABELS,
   SavedVersion,
+  SubjectLocation,
   completeAnswers,
   requestAssessment,
   toggleRegulation,
+  toggleSubjectLocation,
   validateDescription,
   validateQuestions,
 } from "@/lib/assessment";
@@ -42,7 +45,7 @@ import { bindDraft } from "@/lib/auth-client";
 import { Brand, Icon, IconName } from "@/components/Icons";
 import { ConfirmPanel } from "@/components/ConfirmPanel";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { AssessmentRecord, RISK_BANDS, ScoreBreakdown } from "@/components/AssessmentResultView";
+import { AssessmentRecord, ObligationsView, ResultVerdict, ResultsLayout, ScoreBreakdown } from "@/components/AssessmentResultView";
 import { SafeguardSimulator } from "@/components/SafeguardSimulator";
 import { SIMULATIONS_ENDPOINT, type SimulatedPlan } from "@/lib/simulation";
 
@@ -102,53 +105,48 @@ const QUESTION_GROUPS: { title: string; fields: ChoiceField[] }[] = [
   { title: "What the results could reveal", fields: ["smallResults", "combined", "secondaryUse"] },
 ];
 
-export type Stat = { title: string; badge: string; value: string | number; unit?: string; detail: React.ReactNode };
+export type Stat = { title: string; value: string | number; unit?: string };
 
-function StatCard({ title, badge, value, unit, detail }: Stat) {
+function StatCard({ title, value, unit }: Stat) {
   return (
     <div className="stat-card">
-      <div className="stat-head"><span>{title}</span><span className="badge">{badge}</span></div>
+      <span className="stat-title">{title}</span>
       <p className="stat-value">{value}{unit && <small>{unit}</small>}</p>
-      <p className="stat-detail">{detail}</p>
     </div>
   );
 }
 
 const INTRO_STATS: Stat[] = [
-  { title: "Questions", badge: "Step 2", value: QUESTION_COUNT, detail: <>About data, <b>access</b> and use</> },
-  { title: "Risk score", badge: "Step 3", value: "0–100", detail: <>Across <b>{RISK_BANDS.length}</b> risk bands</> },
+  { title: "Questions", value: QUESTION_COUNT },
+  { title: "Risk score", value: "0–100" },
 ];
 
 const PRIVACY_STATS: Stat[] = [
-  { title: "Draft retention", badge: "This tab", value: IDLE_MINUTES, unit: "min", detail: <>Cleared when <b>idle</b></> },
-  { title: "Description saved", badge: "Never", value: 0, unit: "chars", detail: <>Only answers and results go to <b>My assessments</b></> },
+  { title: "Draft kept while idle", value: IDLE_MINUTES, unit: "min" },
+  { title: "Description saved", value: 0, unit: "chars" },
 ];
 
 function statsFor(step: number, input: DraftInput, result: AssessmentResult | null, privacyStats: Stat[]): Stat[] {
   if (step === 0) return [...INTRO_STATS, ...privacyStats];
   if (step === 1) {
     const answers = CHOICE_FIELDS.map((field) => input[field]);
-    const answered = (input.purpose ? 1 : 0) + (input.dataTypes.length > 0 ? 1 : 0) + (input.regulations.length > 0 ? 1 : 0) + answers.filter(Boolean).length;
-    const complete = validateQuestions(input) === null;
-    const unknowns = answers.filter((answer) => answer === "notSure").length + (input.regulations.includes("notSure") ? 1 : 0);
+    const selections: string[][] = [input.dataTypes, input.regulations, input.subjectLocations];
+    const answered = [input.purpose, ...answers].filter(Boolean).length
+      + selections.filter((selected) => selected.length > 0).length;
+    const unknowns = answers.filter((answer) => answer === "notSure").length
+      + selections.filter((selected) => selected.includes("notSure")).length;
     return [
-      {
-        title: "Questions answered",
-        badge: complete ? "Complete" : "In progress",
-        value: answered,
-        unit: `/ ${QUESTION_COUNT}`,
-        detail: complete ? <>Ready to <b>assess</b></> : <>All required <b>before scoring</b></>,
-      },
-      { title: "Data types", badge: "Question 1", value: input.dataTypes.length, unit: `/ ${Object.keys(DATA_TYPE_LABELS).length}`, detail: <>Types <b>selected</b> so far</> },
-      { title: "Not sure", badge: "So far", value: unknowns, detail: <>Counted as the <b>riskier</b> answer</> },
+      { title: "Questions answered", value: answered, unit: `/ ${QUESTION_COUNT}` },
+      { title: "Data types", value: input.dataTypes.length, unit: `/ ${Object.keys(DATA_TYPE_LABELS).length}` },
+      { title: "Answered Not sure", value: unknowns },
     ];
   }
   // The recommendations step carries its own summary.
   if (!result || step === 3) return [];
   return [
-    { title: "Recommendations", badge: "Next step", value: result.recommendations.length, detail: <>Tailored to <b>your answers</b></> },
-    { title: "Risk factors", badge: "Found", value: result.factors.length, detail: <>Driving <b>this score</b></> },
-    { title: "Specialist review", badge: "Flagged", value: result.limitations.length, detail: <>Areas needing <b>expert sign-off</b></> },
+    { title: "Recommendations", value: result.recommendations.length },
+    { title: "Risk factors", value: result.factors.length },
+    { title: "Specialist reviews", value: result.limitations.length },
   ];
 }
 
@@ -513,9 +511,10 @@ export function AssessmentWizard({
               {Intro && <Intro prefill={prefill} />}
               <div className="card">
                 <label className="text-field" htmlFor="description">
-                  <span>Use-case description <b className="badge">Required</b></span>
+                  <span>Use-case description</span>
                   <textarea
                     id="description"
+                    required
                     value={input.description}
                     onChange={(event) => update("description", event.target.value)}
                     maxLength={DESCRIPTION_MAX_LENGTH}
@@ -600,7 +599,7 @@ export function AssessmentWizard({
                 </fieldset>
 
                 <label className="select-field" htmlFor="purpose">
-                  <span>{QUESTION_LABELS.purpose} <b className="badge">Required</b></span>
+                  <span>{QUESTION_LABELS.purpose}</span>
                   <select id="purpose" required value={input.purpose} onChange={(event) => update("purpose", event.target.value as Purpose)}>
                     <option value="" disabled>Choose an intended use</option>
                     {(Object.entries(PURPOSE_LABELS) as [Purpose, string][]).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
@@ -626,6 +625,15 @@ export function AssessmentWizard({
                     ))}
                   </div>
                 </fieldset>
+                <fieldset className="question-block">
+                  <legend>{QUESTION_LABELS.subjectLocations}</legend>
+                  <p>Select every place that applies.</p>
+                  <div className="choice-grid">
+                    {(Object.entries(SUBJECT_LOCATION_LABELS) as [SubjectLocation, string][]).map(([key, label]) => (
+                      <Choice key={key} selected={input.subjectLocations.includes(key)} onClick={() => update("subjectLocations", toggleSubjectLocation(input.subjectLocations, key))}>{label}</Choice>
+                    ))}
+                  </div>
+                </fieldset>
                 {renderChoice("identifierConsistency")}
               </div>
               {error && <p className="error" role="alert">{error}</p>}
@@ -647,10 +655,17 @@ export function AssessmentWizard({
               className="step-panel"
               data-risk={result.level.toLowerCase()}
             >
-              <h2 ref={mainHeading} tabIndex={-1}>Controls before approval.</h2>
-              {scoredAnswers && <SafeguardSimulator input={scoredAnswers} result={result} endpoint={simulationEndpoint} onPlanChange={setSimulated} />}
-
-              {scoredAnswers && <AssessmentRecord input={scoredAnswers} result={result} />}
+              <h2 ref={mainHeading} tabIndex={-1}>What to do before approval</h2>
+              <ResultVerdict result={result} />
+              {scoredAnswers ? (
+                <SafeguardSimulator input={scoredAnswers} result={result} endpoint={simulationEndpoint} onPlanChange={setSimulated}>
+                  {({ list, panel }) => <ResultsLayout panel={panel} main={<>
+                    {list}
+                    <ObligationsView input={scoredAnswers} result={result} />
+                    <AssessmentRecord input={scoredAnswers} result={result} />
+                  </>} />}
+                </SafeguardSimulator>
+              ) : <ObligationsView result={result} />}
               {saveStatus}
               {reportError && <p className="error" role="alert">{reportError}</p>}
               {confirmingReset && (

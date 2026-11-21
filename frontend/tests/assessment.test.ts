@@ -26,6 +26,7 @@ describe("assessment client", () => {
     expect(validateQuestions({ ...baseline, identifierProtection: "" })).toMatch(/answer every question/i);
     expect(validateQuestions({ ...baseline, dataTypes: [] })).toMatch(/type of information/i);
     expect(validateQuestions({ ...baseline, regulations: [] })).toMatch(/not sure/i);
+    expect(validateQuestions({ ...baseline, subjectLocations: [] })).toMatch(/where the people/i);
     expect(validateQuestions({ ...baseline, purpose: "" })).toMatch(/intended use/i);
     expect(validateQuestions(baseline)).toBeNull();
   });
@@ -33,6 +34,10 @@ describe("assessment client", () => {
   it("sends every answer the rubric uses and nothing else", () => {
     const scored = Object.fromEntries(Object.entries(baseline).filter(([field]) => field !== "description"));
     expect(toScoringPayload(baseline)).toEqual(scored);
+  });
+
+  it("leaves out the subject locations that answers saved under 3.0 never had", () => {
+    expect(toScoringPayload({ ...baseline, subjectLocations: [] })).not.toHaveProperty("subjectLocations");
   });
 
   it("keeps None of these and Not sure exclusive from named regulations", () => {
@@ -59,7 +64,7 @@ describe("assessment client", () => {
     expect(fetchMock.mock.calls[0][0]).toBe("/api/assessments");
 
     const request = fetchMock.mock.calls[0][1] as RequestInit;
-    expect(JSON.parse(request.body as string)).toMatchObject({ schemaVersion: "3.0" });
+    expect(JSON.parse(request.body as string)).toMatchObject({ schemaVersion: "3.1" });
   });
 
   it("never sends the free-text description to the assessment API", async () => {

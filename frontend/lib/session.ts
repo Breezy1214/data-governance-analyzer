@@ -5,6 +5,7 @@ import {
   isAssessmentResult,
   isDraftInput,
   isSavedVersion,
+  withInputDefaults,
   validateDescription,
 } from "./assessment";
 import { isUuid } from "./register";
@@ -84,12 +85,13 @@ export function loadSession(storage?: Storage, now = Date.now()): SessionState |
   if (!raw) return null;
   try {
     const draft = JSON.parse(raw) as StoredDraft;
+    const stored = withInputDefaults(draft?.input);
     if (!draft || !Number.isFinite(draft.savedAt) || draft.savedAt > now
-      || now - draft.savedAt >= IDLE_TIMEOUT_MS || !isDraftInput(draft.input)) {
+      || now - draft.savedAt >= IDLE_TIMEOUT_MS || !isDraftInput(stored)) {
       clearDraft(storage);
       return null;
     }
-    const input = withoutSensitiveData(draft.input);
+    const input = withoutSensitiveData(stored);
     const result = isAssessmentResult(draft.result) ? draft.result : null;
     const requested = [0, 1, 2, 3].includes(draft.step as number) ? (draft.step as Step) : 0;
     const saved = !result ? undefined : isSavedVersion(draft.saved) ? draft.saved : draft.saved === null ? null : undefined;

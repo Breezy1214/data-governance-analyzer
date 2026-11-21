@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from helpers import DEMO_SCENARIOS, UNLIMITED_DEMO, sample_payload, sample_request, scoring_payload
+from helpers import SCENARIOS, UNLIMITED_DEMO, sample_payload, sample_request
 
 from app.auth import require_session
 from app.config import Settings
@@ -12,8 +12,6 @@ from app.scoring import AssessmentRequest, get_ruleset, score_assessment
 from app.scoring.engine import rate
 from app.scoring.recommendations import get_mapping
 from app.scoring.safeguards import SAFEGUARDS, applicable_safeguards, simulate, with_changes
-
-SCENARIOS = {item["id"]: scoring_payload(item) for item in DEMO_SCENARIOS}
 
 
 def fired(request):
@@ -169,5 +167,7 @@ def test_frontend_fixture_matches_the_backend():
     request = AssessmentRequest(**SCENARIOS[fixture["scenario"]])
     assert fixture["simulation"] == simulate(request).model_dump(mode="json")
     scored = score_assessment(request).model_dump(mode="json")
-    for key in ("score", "level", "factors", "recommendations", "rulesVersion", "mappingVersion"):
-        assert fixture["result"][key] == scored[key]
+    for key in ("score", "level", "factors", "recommendations", "rulesVersion", "mappingVersion",
+                "schemaVersion", "obligationsVersion", "obligationsCheckedOn", "obligationsDisclaimer",
+                "requiredObligations", "recommendedObligations"):
+        assert fixture["result"][key] == scored[key], key

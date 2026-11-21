@@ -31,6 +31,21 @@ export const REGULATION_LABELS = {
   notSure: "Not sure",
 } as const;
 
+/**
+ * Where the people in the data live. These keys are the jurisdictions the obligations
+ * catalog can match on, so they must stay in step with the backend's SubjectLocation
+ * literal and with docs/legal-obligations-v1.0.md. "Somewhere else" deliberately matches
+ * no jurisdiction-specific entry, which is not a claim that none applies.
+ */
+export const SUBJECT_LOCATION_LABELS = {
+  euEea: "European Union or EEA",
+  uk: "United Kingdom",
+  california: "California",
+  otherUsStates: "Other US states",
+  other: "Somewhere else",
+  notSure: "Not sure",
+} as const;
+
 const YES_NO = { yes: "Yes", no: "No" } as const;
 const YES_NO_UNSURE = { yes: "Yes", no: "No", notSure: "Not sure" } as const;
 
@@ -103,6 +118,7 @@ export const QUESTION_LABELS = {
   dataTypes: "What information is involved?",
   purpose: "What is the intended use?",
   regulations: "Which rules may apply?",
+  subjectLocations: "Where do the people in this data live?",
 } as const;
 
 export const QUESTION_COUNT = Object.keys(QUESTION_LABELS).length + CHOICE_FIELDS.length;
@@ -110,6 +126,7 @@ export const QUESTION_COUNT = Object.keys(QUESTION_LABELS).length + CHOICE_FIELD
 export type DataType = keyof typeof DATA_TYPE_LABELS;
 export type Purpose = keyof typeof PURPOSE_LABELS;
 export type Regulation = keyof typeof REGULATION_LABELS;
+export type SubjectLocation = keyof typeof SUBJECT_LOCATION_LABELS;
 export type RiskLevel = "LOW" | "MEDIUM" | "HIGH";
 
 export type AssessmentInput = {
@@ -117,6 +134,7 @@ export type AssessmentInput = {
   dataTypes: DataType[];
   purpose: Purpose;
   regulations: Regulation[];
+  subjectLocations: SubjectLocation[];
 } & { [Field in ChoiceField]: keyof (typeof CHOICE_QUESTIONS)[Field]["options"] | "" };
 
 /** Answers still being filled in. The intended use stays empty until picked: a default would silently add points. */
@@ -146,6 +164,23 @@ export type Recommendation = {
   references: Reference[];
 };
 
+export type ObligationSource = {
+  publisher: string;
+  title: string;
+  url: string;
+};
+
+/** One documented assessment a jurisdiction requires or recommends. */
+export type Obligation = {
+  id: string;
+  status: string;
+  title: string;
+  summary: string;
+  whyItApplies: string;
+  deadline: string;
+  sources: ObligationSource[];
+};
+
 export type AssessmentResult = {
   schemaVersion: string;
   rulesVersion: string;
@@ -162,13 +197,35 @@ export type AssessmentResult = {
   recommendations: Recommendation[];
   limitations: string[];
   assessedAt: string;
+  /**
+   * Legal obligations arrived in schema 3.1. They are absent on results saved
+   * before the API sent them, so every reader must treat them as optional.
+   */
+  obligationsVersion?: string;
+  obligationsCheckedOn?: string;
+  obligationsDisclaimer?: string;
+  requiredObligations?: Obligation[];
+  recommendedObligations?: Obligation[];
 };
+
+/** A result scored under 3.1 or later. isAssessmentResult guarantees the obligation fields arrive together. */
+export type ResultWithObligations = AssessmentResult & Required<Pick<AssessmentResult,
+  "obligationsVersion" | "obligationsCheckedOn" | "obligationsDisclaimer" | "requiredObligations" | "recommendedObligations">>;
+
+export function hasObligations(result: AssessmentResult): result is ResultWithObligations {
+  return result.obligationsVersion !== undefined;
+}
+
+export function subjectLocationText(locations: SubjectLocation[]): string {
+  return locations.map((item) => SUBJECT_LOCATION_LABELS[item]).join(", ");
+}
 
 export const EMPTY_INPUT: DraftInput = {
   description: "",
   dataTypes: [],
   purpose: "",
   regulations: [],
+  subjectLocations: [],
   ...(Object.fromEntries(CHOICE_FIELDS.map((field) => [field, ""])) as Record<ChoiceField, "">),
 };
 
@@ -183,11 +240,25 @@ export function riskLevelFor(score: number): RiskLevel {
   return score <= RISK_THRESHOLDS.lowMax ? "LOW" : score <= RISK_THRESHOLDS.mediumMax ? "MEDIUM" : "HIGH";
 }
 
+/**
+ * Toggles one checkbox in a multi-select where some answers stand alone.
+ * Picking an exclusive answer clears the rest, and picking anything else drops it.
+ * The API rejects those combinations, so the UI must not offer them.
+ */
+function toggleExclusive<T extends string>(current: T[], item: T, exclusive: readonly T[]): T[] {
+  if (current.includes(item)) return current.filter((value) => value !== item);
+  if (exclusive.includes(item)) return [item];
+  return [...current.filter((value) => !exclusive.includes(value)), item];
+}
+
 /** "None of these" and "Not sure" replace any other selection, and vice versa. */
 export function toggleRegulation(current: Regulation[], item: Regulation): Regulation[] {
-  if (current.includes(item)) return current.filter((value) => value !== item);
-  if (item === "none" || item === "notSure") return [item];
-  return [...current.filter((value) => value !== "none" && value !== "notSure"), item];
+  return toggleExclusive(current, item, ["none", "notSure"]);
+}
+
+/** "Not sure" stands alone: a jurisdiction we are unsure of cannot also be a known one. */
+export function toggleSubjectLocation(current: SubjectLocation[], item: SubjectLocation): SubjectLocation[] {
+  return toggleExclusive(current, item, ["notSure"]);
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -209,6 +280,7 @@ export function isDraftInput(value: unknown): value is DraftInput {
   return typeof value.description === "string" && value.description.length <= DESCRIPTION_MAX_LENGTH
     && isSelectionOf(value.dataTypes, DATA_TYPE_LABELS)
     && isSelectionOf(value.regulations, REGULATION_LABELS)
+    && isSelectionOf(value.subjectLocations, SUBJECT_LOCATION_LABELS)
     && CHOICE_FIELDS.every((field) => value[field] === ""
       || (typeof value[field] === "string" && Object.hasOwn(CHOICE_QUESTIONS[field].options, value[field])))
     && (value.purpose === "" || isPurpose(value.purpose));
@@ -216,6 +288,11 @@ export function isDraftInput(value: unknown): value is DraftInput {
 
 function isPurpose(value: unknown): value is Purpose {
   return typeof value === "string" && Object.hasOwn(PURPOSE_LABELS, value);
+}
+
+/** Fills answers added after a draft or row was stored (subjectLocations in 3.1), so older ones still load. */
+export function withInputDefaults(value: unknown): unknown {
+  return isRecord(value) ? { ...EMPTY_INPUT, ...value } : value;
 }
 
 export function isAssessmentInput(value: unknown): value is AssessmentInput {
@@ -245,6 +322,9 @@ export function validateQuestions(input: DraftInput): string | null {
   if (input.dataTypes.length === 0) return "Select at least one type of information.";
   if (!input.purpose) return "Choose the intended use before assessing the use case.";
   if (input.regulations.length === 0) return "Select the rules that may apply, or choose Not sure.";
+  if (input.subjectLocations.length === 0) {
+    return "Select where the people in this data live, or choose Not sure.";
+  }
   if (CHOICE_FIELDS.some((field) => !input[field])) {
     return "Answer every question before assessing the use case. Choose Not sure if you don't know yet.";
   }
@@ -256,7 +336,9 @@ export function completeAnswers(draft: DraftInput): AssessmentInput | null {
   return validateQuestions(draft) === null && isAssessmentInput(draft) ? draft : null;
 }
 
-const SCHEMA_VERSION = "3.0";
+/** 3.1 added subjectLocations. Results scored under 3.0 stay readable: see isAssessmentResult. */
+const SCHEMA_VERSION = "3.1";
+const READABLE_SCHEMA_VERSIONS = ["3.0", SCHEMA_VERSION];
 /** Longer than the server's own wait for the API (backend-proxy.ts), so its error reaches the browser first. */
 export const ASSESSMENT_TIMEOUT_MS = 65_000;
 
@@ -275,13 +357,17 @@ function isRiskFactor(value: unknown): value is RiskFactor {
     && Number.isInteger(value.points) && value.points >= 0;
 }
 
+/** Sources render as links, so only HTTPS destinations are accepted. */
+function isHttpsUrl(value: unknown): value is string {
+  return typeof value === "string" && value.startsWith("https://");
+}
+
 function isReference(value: unknown): value is Reference {
   return isRecord(value)
     && isNonEmptyString(value.publisher)
     && isNonEmptyString(value.statement)
     && isNonEmptyString(value.sourceTitle)
-    // These render as links, so only HTTPS destinations are accepted.
-    && typeof value.sourceUrl === "string" && value.sourceUrl.startsWith("https://");
+    && isHttpsUrl(value.sourceUrl);
 }
 
 function isRecommendation(value: unknown): value is Recommendation {
@@ -295,10 +381,47 @@ function isRecommendation(value: unknown): value is Recommendation {
     && Array.isArray(value.references) && value.references.every(isReference);
 }
 
+function isObligationSource(value: unknown): value is ObligationSource {
+  return isRecord(value)
+    && isNonEmptyString(value.publisher)
+    && isNonEmptyString(value.title)
+    && isHttpsUrl(value.url);
+}
+
+function isObligation(value: unknown): value is Obligation {
+  return isRecord(value)
+    && isNonEmptyString(value.id)
+    && isNonEmptyString(value.status)
+    && isNonEmptyString(value.title)
+    && isNonEmptyString(value.summary)
+    && isNonEmptyString(value.whyItApplies)
+    && isNonEmptyString(value.deadline)
+    // Some entries cite no statute because they make no legal claim, such as a prompt to
+    // confirm the jurisdiction. The backend refuses entries whose citations are unverified.
+    && Array.isArray(value.sources) && value.sources.every(isObligationSource);
+}
+
+/** Obligations are absent on results saved under schema 3.0; present ones must be well formed. */
+function hasValidObligations(value: Record<string, unknown>): boolean {
+  const lists = [value.requiredObligations, value.recommendedObligations];
+  if (lists.every((list) => list === undefined)) {
+    return value.obligationsVersion === undefined;
+  }
+  if (!lists.every((list) => Array.isArray(list) && list.every(isObligation))) return false;
+  const ids = lists.flat().map((item) => (item as Obligation).id);
+  return isNonEmptyString(value.obligationsVersion)
+    && isNonEmptyString(value.obligationsDisclaimer)
+    && typeof value.obligationsCheckedOn === "string"
+    && Number.isFinite(Date.parse(value.obligationsCheckedOn))
+    // The same duty must not be both required and recommended.
+    && hasUniqueValues(ids);
+}
+
 /** The backend owns recommendation content; the client checks shape and internal consistency only. */
 export function isAssessmentResult(value: unknown): value is AssessmentResult {
   if (!isRecord(value)) return false;
-  const basicShape = value.schemaVersion === SCHEMA_VERSION && typeof value.rulesVersion === "string"
+  const basicShape = READABLE_SCHEMA_VERSIONS.includes(value.schemaVersion as string)
+    && typeof value.rulesVersion === "string"
     && typeof value.apiVersion === "string"
     && typeof value.mappingVersion === "string"
     && (value.mappingApprovalStatus === "pending" || value.mappingApprovalStatus === "approved")
@@ -311,7 +434,8 @@ export function isAssessmentResult(value: unknown): value is AssessmentResult {
       || (typeof value.maxFactorPoints === "number" && Number.isInteger(value.maxFactorPoints) && value.maxFactorPoints >= 1))
     && isStringArray(value.limitations)
     && Array.isArray(value.recommendations) && value.recommendations.every(isRecommendation)
-    && typeof value.assessedAt === "string" && Number.isFinite(Date.parse(value.assessedAt));
+    && typeof value.assessedAt === "string" && Number.isFinite(Date.parse(value.assessedAt))
+    && hasValidObligations(value);
   if (!basicShape) return false;
 
   const factors = value.factors as RiskFactor[];
@@ -353,9 +477,11 @@ export class AssessmentServiceError extends Error {
  * description stays client-side for the on-screen record and report.
  */
 export function toScoringPayload(input: AssessmentInput): Omit<AssessmentInput, "description"> {
-  const { dataTypes, purpose, regulations } = input;
+  const { dataTypes, purpose, regulations, subjectLocations } = input;
   const answers = Object.fromEntries(CHOICE_FIELDS.map((field) => [field, input[field]]));
-  return { dataTypes, purpose, regulations, ...answers } as Omit<AssessmentInput, "description">;
+  // Unanswered locations (answers saved under 3.0) are left out so the API applies its "notSure" default.
+  const locations = subjectLocations.length > 0 ? { subjectLocations } : {};
+  return { dataTypes, purpose, regulations, ...locations, ...answers } as Omit<AssessmentInput, "description">;
 }
 
 /** The JSON body every scoring endpoint accepts. */

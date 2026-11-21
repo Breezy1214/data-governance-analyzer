@@ -16,6 +16,9 @@ def scoring_payload(scenario):
     return {key: value for key, value in scenario["input"].items() if key != "description"}
 
 
+SCENARIOS = {item["id"]: scoring_payload(item) for item in DEMO_SCENARIOS}
+
+
 def sample_payload(**overrides):
     """A partner overlap check with the lowest-risk answers for everything else (score 28)."""
     payload = {
@@ -31,6 +34,7 @@ def sample_payload(**overrides):
         "retainedArtifacts": "no",
         "secondaryUse": "no",
         "regulations": ["none"],
+        "subjectLocations": ["other"],
         "identifierConsistency": "yes",
     }
     payload.update(overrides)

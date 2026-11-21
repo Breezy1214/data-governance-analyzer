@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { RISK_LABELS } from "@/components/AssessmentResultView";
+import { riskScoreText } from "@/components/AssessmentResultView";
 import { LocalTime } from "@/components/LocalTime";
 import { RegisterShell } from "@/components/RegisterShell";
 import { WorkspaceControls } from "@/components/WorkspaceControls";
@@ -32,7 +32,7 @@ export default async function ReviewsPage() {
                       <small>Version {entry.version}</small>
                     </th>
                     <td data-risk={entry.level.toLowerCase()}>
-                      <span className="risk-label">{RISK_LABELS[entry.level]} · {entry.score}</span>
+                      <span className="risk-label">{riskScoreText(entry.level, entry.score)}</span>
                     </td>
                     <td>{entry.workspace}</td>
                     <td className="register-saved"><LocalTime value={entry.savedAt} /></td>

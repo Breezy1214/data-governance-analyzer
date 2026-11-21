@@ -1,0 +1,231 @@
+{
+  "version": "1.0",
+  "approvalStatus": "pending",
+  "source": "docs/legal-obligations-v1.0.md",
+  "sourcesCheckedOn": "2026-11-21",
+  "disclaimer": "Guidance only, not legal advice. Whether an obligation applies depends on facts this tool does not collect, including your role, scale, and contracts. Confirm with your privacy or legal team.",
+  "sources": {
+    "GDPR_ART_35": {
+      "publisher": "EUR-Lex",
+      "title": "Regulation (EU) 2016/679 (GDPR), Article 35 - Data protection impact assessment",
+      "url": "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A32016R0679"
+    },
+    "WP29_DPIA_GUIDELINES": {
+      "publisher": "European Commission (Article 29 Working Party, endorsed by the EDPB)",
+      "title": "Guidelines on Data Protection Impact Assessment (DPIA) and determining whether processing is likely to result in a high risk (WP248 rev.01)",
+      "url": "https://ec.europa.eu/newsroom/article29/items/611236/en"
+    },
+    "UK_GDPR_ART_35": {
+      "publisher": "legislation.gov.uk",
+      "title": "UK GDPR (Regulation (EU) 2016/679 as it applies in the UK), Article 35 - Data protection impact assessment",
+      "url": "https://www.legislation.gov.uk/eur/2016/679/article/35"
+    },
+    "ICO_DPIA_WHEN": {
+      "publisher": "Information Commissioner's Office",
+      "title": "When do we need to do a DPIA?",
+      "url": "https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/accountability-and-governance/data-protection-impact-assessments-dpias/when-do-we-need-to-do-a-dpia/"
+    },
+    "CPPA_REGULATIONS": {
+      "publisher": "California Privacy Protection Agency",
+      "title": "CCPA Updates, Cybersecurity Audits, Risk Assessments, ADMT, and Insurance Regulations",
+      "url": "https://cppa.ca.gov/regulations/ccpa_updates.html"
+    },
+    "CPPA_REGULATIONS_TEXT": {
+      "publisher": "California Privacy Protection Agency",
+      "title": "California Consumer Privacy Act Regulations, effective 1 January 2026 - section 7150, When a Business Must Conduct a Risk Assessment",
+      "url": "https://cppa.ca.gov/regulations/pdf/ccpa_statute_eff_20260101.pdf"
+    },
+    "CPPA_ANNOUNCEMENT": {
+      "publisher": "California Privacy Protection Agency",
+      "title": "California Finalizes Regulations to Strengthen Consumers' Privacy (23 September 2025)",
+      "url": "https://cppa.ca.gov/announcements/2025/20250923.html"
+    },
+    "CCPA_STATUTE": {
+      "publisher": "California Privacy Protection Agency",
+      "title": "California Consumer Privacy Act of 2018, effective 1 January 2026 - Civil Code section 1798.146 (medical information and HIPAA exemptions)",
+      "url": "https://cppa.ca.gov/pdf/20260101_ccpa_statute.pdf"
+    },
+    "EU_AI_ACT_FAQ": {
+      "publisher": "European Commission",
+      "title": "Navigating the AI Act - application timeline",
+      "url": "https://digital-strategy.ec.europa.eu/en/faqs/navigating-ai-act"
+    },
+    "VA_CDPA": {
+      "publisher": "Virginia General Assembly",
+      "title": "Code of Virginia, Title 59.1, Chapter 53 - Consumer Data Protection Act",
+      "url": "https://law.lis.virginia.gov/vacodefull/title59.1/chapter53/"
+    },
+    "VA_CDPA_ASSESSMENTS": {
+      "publisher": "Virginia General Assembly",
+      "title": "Code of Virginia, section 59.1-580 - Data protection assessments",
+      "url": "https://law.lis.virginia.gov/vacode/title59.1/chapter53/section59.1-580/"
+    },
+    "VA_CDPA_EXEMPTIONS": {
+      "publisher": "Virginia General Assembly",
+      "title": "Code of Virginia, section 59.1-576 - Scope; exemptions",
+      "url": "https://law.lis.virginia.gov/vacode/title59.1/chapter53/section59.1-576/"
+    },
+    "CT_DATA_PRIVACY": {
+      "publisher": "Connecticut General Assembly",
+      "title": "General Statutes of Connecticut, 2026 Supplement, Chapter 743jj - Data Privacy and Security (sections 42-515, 42-517 and 42-522, as amended by Public Act 25-113 from 1 July 2026)",
+      "url": "https://www.cga.ct.gov/2026/sup/chap_743jj.htm"
+    }
+  },
+  "obligations": [
+    {
+      "id": "GDPR_DPIA",
+      "status": "required",
+      "title": "Data protection impact assessment (GDPR Article 35)",
+      "summary": "A DPIA is required before processing that is likely to result in a high risk to people's rights and freedoms, including large-scale processing of special-category data and systematic evaluation based on automated processing.",
+      "whyItApplies": "Subjects are in the EU or EEA, and this use case shows at least one indicator of likely high-risk processing in the EDPB-endorsed DPIA guidelines: health data (special-category data under Article 9), financial data or government ID numbers (not special-category, but capable of being data of a highly personal nature), or use for advertising, data enrichment or AI model training (which can involve profiling, combining datasets, or innovative technology).",
+      "deadline": "Before the processing begins.",
+      "sourceIds": ["GDPR_ART_35", "WP29_DPIA_GUIDELINES"],
+      "verified": true,
+      "conditions": {
+        "subjectLocations": ["euEea"],
+        "anyOf": [
+          { "dataTypes": ["health", "gov", "financial"] },
+          { "purpose": ["ai", "advertising", "enrichment"] }
+        ]
+      }
+    },
+    {
+      "id": "UK_GDPR_DPIA",
+      "status": "required",
+      "title": "Data protection impact assessment (UK GDPR Article 35)",
+      "summary": "Under the UK GDPR, a DPIA is required before processing that is likely to result in a high risk to individuals' rights and freedoms. Article 35(3) and the ICO's published list name processing that always needs one, and the ICO points to the European DPIA criteria for identifying other likely high-risk processing.",
+      "whyItApplies": "Subjects are in the United Kingdom, and this use case shows at least one indicator of likely high-risk processing in the ICO's DPIA guidance: health data (special category data), financial data or government ID numbers (capable of being data of a highly personal nature), or use for advertising, data enrichment or AI model training (which can involve profiling, data matching, or innovative technology such as AI).",
+      "deadline": "Before the processing begins.",
+      "sourceIds": ["UK_GDPR_ART_35", "ICO_DPIA_WHEN"],
+      "verified": true,
+      "conditions": {
+        "subjectLocations": ["uk"],
+        "anyOf": [
+          { "dataTypes": ["health", "gov", "financial"] },
+          { "purpose": ["ai", "advertising", "enrichment"] }
+        ]
+      }
+    },
+    {
+      "id": "CPPA_RISK_ASSESSMENT",
+      "status": "required",
+      "title": "California risk assessment (CPPA regulations)",
+      "summary": "California's CCPA regulations require a documented risk assessment before processing that presents significant risk to consumers' privacy, including selling or sharing personal information, processing sensitive personal information, and certain automated decision-making.",
+      "whyItApplies": "Subjects are in California, and this use case may involve processing that the CPPA regulations list as presenting significant risk: processing sensitive personal information (which includes health information, government ID numbers, and financial account numbers with their access credentials), selling or sharing personal information (which advertising and data enrichment commonly involve), or using personal information to train automated decision-making technology for significant decisions about consumers.",
+      "deadline": "Compliance began 1 January 2026. For risk assessments conducted in 2026 and 2027, the business must submit the required information, including a signed attestation, to the Agency no later than 1 April 2028. After 2027, submissions are due by 1 April following the year of the assessment.",
+      "sourceIds": ["CPPA_REGULATIONS", "CPPA_REGULATIONS_TEXT", "CPPA_ANNOUNCEMENT"],
+      "verified": true,
+      "conditions": {
+        "subjectLocations": ["california"],
+        "anyOf": [
+          { "dataTypes": ["health", "gov", "financial"] },
+          { "purpose": ["advertising", "ai", "enrichment"] }
+        ],
+        "unless": [{ "dataTypes": ["health"], "regulations": ["hipaa"] }]
+      }
+    },
+    {
+      "id": "CPPA_HIPAA_EXEMPTION",
+      "status": "recommended",
+      "title": "Confirm whether the CCPA's HIPAA exemption covers this data",
+      "summary": "The CCPA does not apply to protected health information collected by a HIPAA covered entity or business associate, to medical information governed by California's Confidentiality of Medical Information Act, or to a covered entity's patient information handled in the same way (Civil Code section 1798.146). Personal information outside those exemptions stays subject to the CCPA, including the CPPA's risk-assessment requirement for sensitive personal information, selling or sharing, and training automated decision-making technology.",
+      "whyItApplies": "Subjects are in California, this use case includes health information, and HIPAA was selected as possibly applying. This tool cannot confirm that you are a covered entity or business associate, or that all of this data is protected health information, so it does not list the California risk assessment as required.",
+      "deadline": "Before the processing begins. If any of the data falls outside the exemption, the California risk assessment and its submission deadlines may apply to it.",
+      "sourceIds": ["CCPA_STATUTE", "CPPA_REGULATIONS_TEXT"],
+      "verified": true,
+      "conditions": {
+        "subjectLocations": ["california"],
+        "anyOf": [{ "dataTypes": ["health"], "regulations": ["hipaa"] }]
+      }
+    },
+    {
+      "id": "US_STATE_DPA",
+      "status": "required",
+      "title": "State data protection assessment (US state privacy laws)",
+      "summary": "Most US state comprehensive privacy laws require a documented data protection assessment for processing that presents a heightened risk of harm, which these laws define to include targeted advertising, the sale of personal data, certain profiling, and the processing of sensitive data. Virginia and Connecticut are cited here as representative; requirements and definitions vary by state.",
+      "whyItApplies": "Subjects are in US states other than California, and this use case may involve processing that Virginia's and Connecticut's laws list as needing an assessment: processing health information (sensitive data where it reveals a health condition or diagnosis), targeted advertising, or, through data enrichment, the sale of personal data or profiling.",
+      "deadline": "Before the processing begins. Assessments must be produced to the state attorney general on request.",
+      "sourceIds": ["VA_CDPA_ASSESSMENTS", "VA_CDPA", "CT_DATA_PRIVACY"],
+      "verified": true,
+      "conditions": {
+        "subjectLocations": ["otherUsStates"],
+        "anyOf": [
+          { "dataTypes": ["health"] },
+          { "purpose": ["advertising", "enrichment"] }
+        ],
+        "unless": [{ "dataTypes": ["health"], "regulations": ["hipaa"] }]
+      }
+    },
+    {
+      "id": "US_STATE_HIPAA_EXEMPTION",
+      "status": "recommended",
+      "title": "Confirm whether state HIPAA exemptions cover this data",
+      "summary": "Virginia's and Connecticut's privacy laws do not apply to HIPAA covered entities or business associates, and exempt protected health information under HIPAA (Code of Virginia section 59.1-576; Connecticut General Statutes section 42-517). Other states' exemptions vary. An organisation or data outside those exemptions may still need a data protection assessment, for example for other sensitive data, targeted advertising, or the sale of personal data.",
+      "whyItApplies": "Subjects are in US states other than California, this use case includes health information, and HIPAA was selected as possibly applying. This tool cannot confirm that you are a covered entity or business associate, or that all of this data is protected health information, so it does not list the state data protection assessment as required.",
+      "deadline": "Before the processing begins: if the exemption does not cover the organisation or all of the data, the state assessment is due by then.",
+      "sourceIds": ["VA_CDPA_EXEMPTIONS", "CT_DATA_PRIVACY"],
+      "verified": true,
+      "conditions": {
+        "subjectLocations": ["otherUsStates"],
+        "anyOf": [{ "dataTypes": ["health"], "regulations": ["hipaa"] }]
+      }
+    },
+    {
+      "id": "US_STATE_SENSITIVE_IDENTIFIERS",
+      "status": "recommended",
+      "title": "Check whether your states treat government ID or financial data as sensitive",
+      "summary": "Some states count government-issued ID numbers and financial account details as sensitive data, which brings their processing within the data protection assessment duty. Connecticut has done so since 1 July 2026: its definition covers government-issued identification numbers that law does not require to be publicly displayed, and financial account or card numbers that, with the required code or credential, would allow access to the account. Virginia's definition does not include them.",
+      "whyItApplies": "Subjects are in US states other than California and this use case includes government identifiers or financial information.",
+      "deadline": "Before the processing begins, in any state whose law treats this data as sensitive.",
+      "sourceIds": ["CT_DATA_PRIVACY", "VA_CDPA"],
+      "verified": true,
+      "conditions": {
+        "subjectLocations": ["otherUsStates"],
+        "anyOf": [{ "dataTypes": ["gov", "financial"] }],
+        "unless": [{ "dataTypes": ["health"], "regulations": ["hipaa"] }]
+      }
+    },
+    {
+      "id": "EU_AI_ACT_CLASSIFICATION",
+      "status": "recommended",
+      "title": "Confirm EU AI Act classification",
+      "summary": "If this system is high-risk under Annex III, the AI Act imposes obligations including risk management, data governance, and a fundamental rights impact assessment for some deployers. Whether a system is high-risk depends on its purpose and context, which this tool does not determine.",
+      "whyItApplies": "The intended use is AI model training and subjects are in the EU or EEA.",
+      "deadline": "Following the Digital Omnibus amendment, the European Commission states that obligations for high-risk AI systems apply from 2 December 2027, and from 2 August 2028 for AI embedded in regulated products.",
+      "sourceIds": ["EU_AI_ACT_FAQ"],
+      "verified": true,
+      "conditions": {
+        "subjectLocations": ["euEea"],
+        "anyOf": [{ "purpose": ["ai"] }]
+      }
+    },
+    {
+      "id": "JURISDICTION_UNKNOWN",
+      "status": "recommended",
+      "title": "Confirm where the people in this data are located",
+      "summary": "Which assessments the law requires depends on where the people whose data you are using live. Until that is known, this tool cannot tell you which obligations apply.",
+      "whyItApplies": "The subject locations for this use case were not confirmed.",
+      "deadline": "Before relying on this assessment.",
+      "sourceIds": [],
+      "verified": true,
+      "conditions": { "subjectLocations": ["notSure"] }
+    },
+    {
+      "id": "GDPR_DPIA_LOCATION_UNCONFIRMED",
+      "status": "recommended",
+      "title": "A DPIA is likely required if these people are in the EU, EEA or UK",
+      "summary": "If the people in this data are in the European Union, the EEA or the United Kingdom, this use case shows indicators of likely high-risk processing, so a data protection impact assessment under Article 35 of the GDPR or the UK GDPR is likely required before the processing begins.",
+      "whyItApplies": "GDPR or UK GDPR was selected as possibly applying and where the people in this data live was not confirmed. This use case involves health, financial or government ID data, or use for advertising, data enrichment or AI model training, which would trigger the DPIA entry for subjects in the EU, EEA or UK.",
+      "deadline": "Before the processing begins.",
+      "sourceIds": ["GDPR_ART_35", "UK_GDPR_ART_35", "WP29_DPIA_GUIDELINES"],
+      "verified": true,
+      "conditions": {
+        "subjectLocations": ["notSure"],
+        "anyOf": [
+          { "regulations": ["gdpr"], "dataTypes": ["health", "gov", "financial"] },
+          { "regulations": ["gdpr"], "purpose": ["ai", "advertising", "enrichment"] }
+        ]
+      }
+    }
+  ]
+}

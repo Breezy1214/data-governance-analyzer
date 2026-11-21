@@ -170,6 +170,12 @@ def test_identical_input_produces_identical_output_for_same_rules_version():
     assert first == second
 
 
+def test_response_reports_current_rules_version():
+    result = score_assessment(sample_request(), assessed_at=ASSESSED_AT)
+    assert result.rulesVersion == RULESET_V2_0.version
+    assert result.schemaVersion == "3.1"
+
+
 def test_rejects_empty_data_types():
     with pytest.raises(ValidationError):
         sample_request(dataTypes=[])

@@ -11,12 +11,12 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from app.scoring.models import (
-    SCHEMA_VERSION,
     AssessmentRequest,
     RiskFactor,
     RiskLevel,
     ScoredAssessment,
 )
+from app.scoring.obligations import map_obligations
 from app.scoring.recommendations import map_recommendations
 from app.scoring.rules import Rule, RuleSet, get_ruleset
 
@@ -47,10 +47,14 @@ def score_assessment(
     mapped = map_recommendations(active_labels, ruleset.version)
 
     limitations = [lim.copy for lim in ruleset.limitations if lim.applies(request)]
+    obligations = map_obligations(request)
 
     return ScoredAssessment(
         **mapped.model_dump(),
-        schemaVersion=SCHEMA_VERSION,
+        **obligations.model_dump(),
+        # Answer in the caller's version: a client still on 3.0 rejects any other, and the
+        # frontend and API deploy separately, so either may briefly run ahead of the other.
+        schemaVersion=request.schemaVersion,
         rulesVersion=ruleset.version,
         score=score,
         level=level,

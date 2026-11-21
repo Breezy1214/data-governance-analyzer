@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { RISK_LABELS } from "@/components/AssessmentResultView";
+import { riskScoreText } from "@/components/AssessmentResultView";
 import { DeleteAssessmentButton } from "@/components/DeleteAssessmentButton";
 import { Icon } from "@/components/Icons";
 import { LocalTime } from "@/components/LocalTime";
@@ -41,7 +41,7 @@ export default async function MyAssessments() {
                       <small>Version {entry.version}{entry.versionCount > 1 ? ` of ${entry.versionCount}` : ""}</small>
                     </th>
                     <td data-risk={entry.level.toLowerCase()}>
-                      <span className="risk-label">{RISK_LABELS[entry.level]} · {entry.score}</span>
+                      <span className="risk-label">{riskScoreText(entry.level, entry.score)}</span>
                     </td>
                     <td><span className="badge badge-neutral">{STATUS_LABELS[entry.status]}</span></td>
                     <td className="register-saved"><LocalTime value={entry.savedAt} /></td>

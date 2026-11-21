@@ -13,18 +13,11 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.scoring.models import Recommendation, RecommendationResult, Reference
+from app.scoring.models import CatalogSource, Recommendation, RecommendationResult, Reference
 from app.scoring.rules import duplicates, get_ruleset
 
 CURRENT_MAPPING_VERSION = "2.0"
 MAPPING_FILES = {"2.0": "v2.0.json"}
-
-
-class CatalogSource(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
-    publisher: str = Field(min_length=1)
-    title: str = Field(min_length=1)
-    url: str = Field(pattern=r"^https://")
 
 
 class CatalogCitation(BaseModel):
