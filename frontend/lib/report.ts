@@ -11,7 +11,8 @@ import {
   REGULATION_LABELS,
   Recommendation,
   RiskLevel,
-  SUBJECT_LOCATION_LABELS,
+  hasObligations,
+  subjectLocationText,
 } from "./assessment";
 import { redactSensitiveData } from "./sensitive-data";
 import type { SimulatedPlan } from "./simulation";
@@ -36,6 +37,8 @@ export type ReportSection = (
 
 export const SIMULATION_HEADING = "What-if simulation: not part of this assessment";
 export const OBLIGATIONS_HEADING = "What the law requires";
+export const NOT_A_LEGAL_OPINION =
+  "That is not a legal opinion: an obligation can still apply for reasons this questionnaire does not ask about.";
 
 export type ReportModel = {
   title: string;
@@ -69,7 +72,6 @@ function recommendationText(item: Recommendation): string {
  * spelled out in full: a reader with the paper copy must still be able to reach the statute.
  */
 function obligationText(item: Obligation): string {
-  // Some entries cite no statute because they make no legal claim.
   const sources = item.sources.map((source) => `Source: ${source.publisher}, ${source.title}, ${source.url}`);
   return [
     `${item.title}.`,
@@ -85,49 +87,29 @@ function obligationText(item: Obligation): string {
  * schema 3.1 carried them, so a reader never reads silence as "nothing applies".
  */
 function obligationSections(result: AssessmentResult): ReportSection[] {
-  if (result.obligationsVersion === undefined) return [];
-  const required = result.requiredObligations ?? [];
-  const recommended = result.recommendedObligations ?? [];
-
-  const checked = result.obligationsCheckedOn
-    ? ` Citations checked ${formatCheckedOn(result.obligationsCheckedOn)}.`
-    : "";
-  const sections: ReportSection[] = [
-    {
-      heading: OBLIGATIONS_HEADING,
-      kind: "paragraph",
-      newPage: true,
-      body: `${result.obligationsDisclaimer ?? ""} Obligations catalog v${result.obligationsVersion}.${checked}`.trim(),
-    },
-  ];
-
+  if (!hasObligations(result)) return [];
+  const { requiredObligations: required, recommendedObligations: recommended } = result;
+  const intro: ReportSection = {
+    heading: OBLIGATIONS_HEADING,
+    kind: "paragraph",
+    newPage: true,
+    body: `${result.obligationsDisclaimer} Obligations catalog v${result.obligationsVersion}. `
+      + `Citations checked ${formatCheckedOn(result.obligationsCheckedOn)}.`,
+  };
   if (required.length === 0 && recommended.length === 0) {
-    sections.push({
+    return [intro, {
       heading: "No documented assessment was triggered",
       kind: "paragraph",
-      body: "No entry in this catalog version is triggered by these answers. That is not a legal opinion: "
-        + "an obligation can still apply for reasons this questionnaire does not ask about.",
-    });
-    return sections;
+      body: `No entry in this catalog version is triggered by these answers. ${NOT_A_LEGAL_OPINION}`,
+    }];
   }
-
-  if (required.length) {
-    sections.push({
-      heading: "Required: the jurisdiction obliges a documented assessment",
-      kind: "list",
-      ordered: true,
-      items: required.map(obligationText),
-    });
-  }
-  if (recommended.length) {
-    sections.push({
-      heading: "Recommended: advised, but not obligatory on these answers",
-      kind: "list",
-      ordered: true,
-      items: recommended.map(obligationText),
-    });
-  }
-  return sections;
+  const groups: [string, Obligation[]][] = [
+    ["Required: the jurisdiction obliges a documented assessment", required],
+    ["Recommended: advised, but not obligatory on these answers", recommended],
+  ];
+  return [intro, ...groups.filter(([, items]) => items.length > 0).map(([heading, items]): ReportSection => ({
+    heading, kind: "list", ordered: true, items: items.map(obligationText),
+  }))];
 }
 
 function signOffSection(approval: ReviewEvent): ReportSection {
@@ -168,7 +150,7 @@ export function buildReportModel(
         },
         {
           label: QUESTION_LABELS.subjectLocations,
-          value: input.subjectLocations.map((item) => SUBJECT_LOCATION_LABELS[item]).join(", ") || "Not answered",
+          value: subjectLocationText(input.subjectLocations) || "Not answered",
         },
       ],
     },
@@ -219,9 +201,7 @@ export function buildReportModel(
       { label: "Recommendation catalog version", value: result.mappingVersion },
       { label: "Catalog approval", value: result.mappingApprovalStatus === "approved" ? "Approved" : "Approval pending" },
       { label: "Sources checked", value: formatCheckedOn(result.sourcesCheckedOn) },
-      ...(result.obligationsVersion
-        ? [{ label: "Obligations catalog version", value: result.obligationsVersion }]
-        : []),
+      ...(hasObligations(result) ? [{ label: "Obligations catalog version", value: result.obligationsVersion }] : []),
     ],
     risk: { level: result.level, score: result.score },
     sections,

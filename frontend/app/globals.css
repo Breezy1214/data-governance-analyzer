@@ -331,7 +331,7 @@ textarea::placeholder { color: var(--muted); }
 .obligation-group > .method-note { margin: 4px 0 0; }
 .obligation-list { list-style: none; display: grid; gap: 14px; margin: 14px 0 0; padding: 0; }
 .obligation-list > li { padding: 14px 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--paper); }
-.obligation-list h5 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
+.obligation-list > li > h5 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
 .obligation-list > li > p { margin: 0; font-size: 14px; line-height: 1.55; }
 .obligation-list .recommendation-references { background: var(--surface); }
 .obligation-meta { display: grid; gap: 6px; margin: 10px 0 0; font-size: 13px; }

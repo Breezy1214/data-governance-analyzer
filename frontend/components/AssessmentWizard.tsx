@@ -131,14 +131,12 @@ function statsFor(step: number, input: DraftInput, result: AssessmentResult | nu
   if (step === 0) return [...INTRO_STATS, ...privacyStats];
   if (step === 1) {
     const answers = CHOICE_FIELDS.map((field) => input[field]);
-    // subjectLocations counts toward both tallies like any other question: it is required
-    // before scoring, and answering it "Not sure" is as much an unknown as any other.
-    const answered = (input.purpose ? 1 : 0) + (input.dataTypes.length > 0 ? 1 : 0) + (input.regulations.length > 0 ? 1 : 0)
-      + (input.subjectLocations.length > 0 ? 1 : 0) + answers.filter(Boolean).length;
+    const selections: string[][] = [input.dataTypes, input.regulations, input.subjectLocations];
+    const answered = [input.purpose, ...answers].filter(Boolean).length
+      + selections.filter((selected) => selected.length > 0).length;
     const complete = validateQuestions(input) === null;
     const unknowns = answers.filter((answer) => answer === "notSure").length
-      + (input.regulations.includes("notSure") ? 1 : 0)
-      + (input.subjectLocations.includes("notSure") ? 1 : 0);
+      + selections.filter((selected) => selected.includes("notSure")).length;
     return [
       {
         title: "Questions answered",
@@ -670,9 +668,7 @@ export function AssessmentWizard({
               <h2 ref={mainHeading} tabIndex={-1}>Controls before approval.</h2>
               {scoredAnswers && <SafeguardSimulator input={scoredAnswers} result={result} endpoint={simulationEndpoint} onPlanChange={setSimulated} />}
 
-              {/* Rendered outside the scoredAnswers guard below, unlike the record: the
-                  obligations come from the result, and the answers only add the line
-                  naming the jurisdiction, so the panel is still correct without them. */}
+              {/* Outside the scoredAnswers guard: the panel comes from the result; the answers only name the jurisdiction. */}
               <ObligationsView input={scoredAnswers ?? undefined} result={result} />
 
               {scoredAnswers && <AssessmentRecord input={scoredAnswers} result={result} />}

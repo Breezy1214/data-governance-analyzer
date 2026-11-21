@@ -36,6 +36,10 @@ describe("assessment client", () => {
     expect(toScoringPayload(baseline)).toEqual(scored);
   });
 
+  it("leaves out the subject locations that answers saved under 3.0 never had", () => {
+    expect(toScoringPayload({ ...baseline, subjectLocations: [] })).not.toHaveProperty("subjectLocations");
+  });
+
   it("keeps None of these and Not sure exclusive from named regulations", () => {
     expect(toggleRegulation(["gdpr"], "hipaa")).toEqual(["gdpr", "hipaa"]);
     expect(toggleRegulation(["gdpr", "hipaa"], "none")).toEqual(["none"]);

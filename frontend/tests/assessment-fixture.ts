@@ -22,8 +22,9 @@ export const completeInput: AssessmentInput = {
   identifierConsistency: "no",
 };
 
-export const assessmentResult: AssessmentResult = {
-  schemaVersion: "3.1",
+/** A result scored before schema 3.1, so it carries no obligations at all. */
+export const resultWithoutObligations: AssessmentResult = {
+  schemaVersion: "3.0",
   rulesVersion: "2.0",
   apiVersion: "0.1.0",
   mappingVersion: "2.0",
@@ -85,6 +86,11 @@ export const assessmentResult: AssessmentResult = {
     "HIPAA applicability and required agreements need specialist review; this tool does not determine compliance.",
   ],
   assessedAt: "2026-09-23T15:00:00.000Z",
+};
+
+export const assessmentResult: AssessmentResult = {
+  ...resultWithoutObligations,
+  schemaVersion: "3.1",
   obligationsVersion: "1.0",
   obligationsCheckedOn: "2026-11-04",
   obligationsDisclaimer:
@@ -108,25 +114,6 @@ export const assessmentResult: AssessmentResult = {
     },
   ],
   recommendedObligations: [],
-};
-
-export const OBLIGATION_FIELDS = [
-  "obligationsVersion",
-  "obligationsCheckedOn",
-  "obligationsDisclaimer",
-  "requiredObligations",
-  "recommendedObligations",
-] as const satisfies readonly (keyof AssessmentResult)[];
-
-/** Drops keys without binding unused names, which the lint config rejects. */
-export function omit<T extends object>(value: T, keys: readonly (keyof T)[]): Partial<T> {
-  return Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key as keyof T))) as Partial<T>;
-}
-
-/** A result scored before schema 3.1, so it carries no obligations at all. */
-export const resultWithoutObligations: AssessmentResult = {
-  ...(omit(assessmentResult, OBLIGATION_FIELDS) as AssessmentResult),
-  schemaVersion: "3.0",
 };
 
 /** A fetch that never settles until its request is aborted. */

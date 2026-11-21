@@ -4,7 +4,7 @@ import { ObligationsView } from "../components/AssessmentResultView";
 import type { AssessmentResult, Obligation } from "../lib/assessment";
 import { isAssessmentResult, toggleSubjectLocation } from "../lib/assessment";
 import { OBLIGATIONS_HEADING, buildReportModel } from "../lib/report";
-import { assessmentResult, completeInput as input, omit, resultWithoutObligations } from "./assessment-fixture";
+import { assessmentResult, completeInput as input, resultWithoutObligations } from "./assessment-fixture";
 import clinic from "./fixtures/clinic-simulation.json";
 
 afterEach(cleanup);
@@ -53,8 +53,7 @@ describe("the obligations contract", () => {
   });
 
   it("rejects a catalog version with no obligation lists beside it", () => {
-    const rest = omit(assessmentResult, ["requiredObligations", "recommendedObligations"]);
-    expect(isAssessmentResult(rest)).toBe(false);
+    expect(isAssessmentResult({ ...resultWithoutObligations, obligationsVersion: "1.0" })).toBe(false);
   });
 
   /**
@@ -65,7 +64,7 @@ describe("the obligations contract", () => {
   it("accepts an entry that cites no statute", () => {
     expect(isAssessmentResult(withObligations({
       requiredObligations: [],
-      recommendedObligations: [{ ...jurisdictionUnknown, sources: [] }],
+      recommendedObligations: [jurisdictionUnknown],
     }))).toBe(true);
   });
 

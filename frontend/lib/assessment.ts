@@ -207,6 +207,18 @@ export type AssessmentResult = {
   recommendedObligations?: Obligation[];
 };
 
+/** A result scored under 3.1 or later. isAssessmentResult guarantees the obligation fields arrive together. */
+export type ResultWithObligations = AssessmentResult & Required<Pick<AssessmentResult,
+  "obligationsVersion" | "obligationsCheckedOn" | "obligationsDisclaimer" | "requiredObligations" | "recommendedObligations">>;
+
+export function hasObligations(result: AssessmentResult): result is ResultWithObligations {
+  return result.obligationsVersion !== undefined;
+}
+
+export function subjectLocationText(locations: SubjectLocation[]): string {
+  return locations.map((item) => SUBJECT_LOCATION_LABELS[item]).join(", ");
+}
+
 export const EMPTY_INPUT: DraftInput = {
   description: "",
   dataTypes: [],
@@ -339,13 +351,17 @@ function isRiskFactor(value: unknown): value is RiskFactor {
     && Number.isInteger(value.points) && value.points >= 0;
 }
 
+/** Sources render as links, so only HTTPS destinations are accepted. */
+function isHttpsUrl(value: unknown): value is string {
+  return typeof value === "string" && value.startsWith("https://");
+}
+
 function isReference(value: unknown): value is Reference {
   return isRecord(value)
     && isNonEmptyString(value.publisher)
     && isNonEmptyString(value.statement)
     && isNonEmptyString(value.sourceTitle)
-    // These render as links, so only HTTPS destinations are accepted.
-    && typeof value.sourceUrl === "string" && value.sourceUrl.startsWith("https://");
+    && isHttpsUrl(value.sourceUrl);
 }
 
 function isRecommendation(value: unknown): value is Recommendation {
@@ -363,8 +379,7 @@ function isObligationSource(value: unknown): value is ObligationSource {
   return isRecord(value)
     && isNonEmptyString(value.publisher)
     && isNonEmptyString(value.title)
-    // These render as links, so only HTTPS destinations are accepted.
-    && typeof value.url === "string" && value.url.startsWith("https://");
+    && isHttpsUrl(value.url);
 }
 
 function isObligation(value: unknown): value is Obligation {
@@ -458,7 +473,9 @@ export class AssessmentServiceError extends Error {
 export function toScoringPayload(input: AssessmentInput): Omit<AssessmentInput, "description"> {
   const { dataTypes, purpose, regulations, subjectLocations } = input;
   const answers = Object.fromEntries(CHOICE_FIELDS.map((field) => [field, input[field]]));
-  return { dataTypes, purpose, regulations, subjectLocations, ...answers } as Omit<AssessmentInput, "description">;
+  // Unanswered locations (answers saved under 3.0) are left out so the API applies its "notSure" default.
+  const locations = subjectLocations.length > 0 ? { subjectLocations } : {};
+  return { dataTypes, purpose, regulations, ...locations, ...answers } as Omit<AssessmentInput, "description">;
 }
 
 /** The JSON body every scoring endpoint accepts. */
