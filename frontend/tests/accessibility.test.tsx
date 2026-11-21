@@ -273,7 +273,7 @@ describe("demo UX traps", () => {
     expect(screen.getByRole("alert").textContent).toMatch(/where the people in this data live/i);
     expect(fetch).not.toHaveBeenCalled();
 
-    fireEvent.click(within(locations).getByRole("checkbox", { name: "European Union, EEA, or UK" }));
+    fireEvent.click(within(locations).getByRole("checkbox", { name: "European Union or EEA" }));
     expect(screen.getByText("Questions answered").closest(".stat-card")?.textContent)
       .toContain(`${QUESTION_COUNT}/ ${QUESTION_COUNT}`);
     fireEvent.click(screen.getByRole("button", { name: /assess risk/i }));

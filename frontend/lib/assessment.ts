@@ -38,7 +38,8 @@ export const REGULATION_LABELS = {
  * no jurisdiction-specific entry, which is not a claim that none applies.
  */
 export const SUBJECT_LOCATION_LABELS = {
-  euEea: "European Union, EEA, or UK",
+  euEea: "European Union or EEA",
+  uk: "United Kingdom",
   california: "California",
   otherUsStates: "Other US states",
   other: "Somewhere else",

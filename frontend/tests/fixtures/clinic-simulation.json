@@ -174,31 +174,31 @@
   "assessedAt": "2026-11-16T10:00:00+00:00",
   "apiVersion": "0.1.0",
   "obligationsVersion": "1.0",
-  "obligationsCheckedOn": "2026-11-13",
+  "obligationsCheckedOn": "2026-11-21",
   "obligationsDisclaimer": "Guidance only, not legal advice. Whether an obligation applies depends on facts this tool does not collect, including your role, scale, and contracts. Confirm with your privacy or legal team.",
-  "requiredObligations": [
+  "requiredObligations": [],
+  "recommendedObligations": [
    {
-    "id": "US_STATE_DPA",
-    "status": "required",
-    "title": "State data protection assessment (US state privacy laws)",
-    "summary": "Most US state comprehensive privacy laws require a documented data protection assessment for processing that presents a heightened risk of harm, which these laws define to include targeted advertising, the sale of personal data, certain profiling, and the processing of sensitive data. Virginia and Connecticut are cited here as representative; requirements and definitions vary by state.",
-    "whyItApplies": "Subjects are in US states other than California and this use case involves advertising, enrichment, or sensitive data.",
-    "deadline": "Before the processing begins. Assessments must be produced to the state attorney general on request.",
+    "id": "US_STATE_HIPAA_EXEMPTION",
+    "status": "recommended",
+    "title": "Confirm whether state HIPAA exemptions cover this data",
+    "summary": "Virginia's and Connecticut's privacy laws do not apply to HIPAA covered entities or business associates, and exempt protected health information under HIPAA (Code of Virginia section 59.1-576; Connecticut General Statutes section 42-517). Other states' exemptions vary. An organisation or data outside those exemptions may still need a data protection assessment, for example for other sensitive data, targeted advertising, or the sale of personal data.",
+    "whyItApplies": "Subjects are in US states other than California, this use case includes health information, and HIPAA was selected as possibly applying. This tool cannot confirm that you are a covered entity or business associate, or that all of this data is protected health information, so it does not list the state data protection assessment as required.",
+    "deadline": "Before the processing begins: if the exemption does not cover the organisation or all of the data, the state assessment is due by then.",
     "sources": [
      {
       "publisher": "Virginia General Assembly",
-      "title": "Code of Virginia, Title 59.1, Chapter 53 - Consumer Data Protection Act",
-      "url": "https://law.lis.virginia.gov/vacodefull/title59.1/chapter53/"
+      "title": "Code of Virginia, section 59.1-576 - Scope; exemptions",
+      "url": "https://law.lis.virginia.gov/vacode/title59.1/chapter53/section59.1-576/"
      },
      {
       "publisher": "Connecticut General Assembly",
-      "title": "Public Act 22-15 - An Act Concerning Personal Data Privacy and Online Monitoring",
-      "url": "https://www.cga.ct.gov/2022/ACT/PA/PDF/2022PA-00015-R00SB-00006-PA.PDF"
+      "title": "General Statutes of Connecticut, 2026 Supplement, Chapter 743jj - Data Privacy and Security (sections 42-515, 42-517 and 42-522, as amended by Public Act 25-113 from 1 July 2026)",
+      "url": "https://www.cga.ct.gov/2026/sup/chap_743jj.htm"
      }
     ]
    }
-  ],
-  "recommendedObligations": []
+  ]
  },
  "simulation": {
   "rulesVersion": "2.0",

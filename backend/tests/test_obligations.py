@@ -3,7 +3,7 @@
 import json
 
 import pytest
-from helpers import sample_payload, sample_request
+from helpers import SCENARIOS, sample_payload, sample_request
 from pydantic import ValidationError
 
 from app.scoring import AssessmentRequest, score_assessment
@@ -117,6 +117,9 @@ def test_every_obligation_states_why_it_applies_and_when():
         ({"sourceIds": ["NOT_A_SOURCE"]}, "unknown sources"),
         ({"conditions": {"subjectLocations": ["eu"]}}, "subjectLocations"),
         ({"conditions": {"anyOf": [{"dataTypes": ["helth"]}]}}, "dataTypes"),
+        ({"conditions": {"anyOf": [{"regulations": ["hippa"]}]}}, "regulations"),
+        ({"conditions": {"unless": [{"dataTypes": ["helth"]}]}}, "dataTypes"),
+        ({"conditions": {"unless": [{}]}}, "at least one answer"),
     ],
 )
 def test_a_malformed_catalog_fails_to_load(change, message):
@@ -130,6 +133,21 @@ def test_duplicate_obligation_ids_fail_to_load():
     first = CATALOG["obligations"][0]
     with pytest.raises(ValidationError, match="Duplicate"):
         ObligationCatalog.model_validate({**CATALOG, "obligations": [first, first]})
+
+
+def test_an_exempted_duty_without_its_flag_fails_to_load():
+    """Dropping the "confirm the exemption" entry would make the state duty vanish without a word."""
+    unflagged = [entry for entry in CATALOG["obligations"] if entry["id"] != "CPPA_HIPAA_EXEMPTION"]
+    with pytest.raises(ValidationError, match="CPPA_RISK_ASSESSMENT has an exemption"):
+        ObligationCatalog.model_validate({**CATALOG, "obligations": unflagged})
+
+
+def test_the_unconfirmed_location_dpia_uses_the_gdpr_dpia_triggers():
+    by_id = {entry["id"]: entry for entry in CATALOG["obligations"]}
+    unconfirmed = by_id["GDPR_DPIA_LOCATION_UNCONFIRMED"]["conditions"]["anyOf"]
+    assert all(clause["regulations"] == ["gdpr"] for clause in unconfirmed)
+    triggers = [{key: value for key, value in clause.items() if key != "regulations"} for clause in unconfirmed]
+    assert triggers == by_id["GDPR_DPIA"]["conditions"]["anyOf"]
 
 
 def test_unknown_catalog_version_is_rejected():
@@ -194,3 +212,156 @@ def test_obligations_do_not_change_the_score():
     unknown = score_assessment(sample_request(subjectLocations=["notSure"]))
     assert eu.score == unknown.score
     assert eu.level == unknown.level
+
+
+# --- HIPAA: state laws exempt covered entities and PHI ---------------------
+
+def test_the_clinic_demo_asks_about_the_hipaa_exemption_instead_of_asserting_a_state_duty():
+    result = map_obligations(AssessmentRequest(**SCENARIOS["clinic-ai-vendor"]))
+    assert result.requiredObligations == []
+    assert ids(result.recommendedObligations) == ["US_STATE_HIPAA_EXEMPTION"]
+
+
+@pytest.mark.parametrize(
+    ("location", "duty", "exemption"),
+    [
+        ("otherUsStates", "US_STATE_DPA", "US_STATE_HIPAA_EXEMPTION"),
+        ("california", "CPPA_RISK_ASSESSMENT", "CPPA_HIPAA_EXEMPTION"),
+    ],
+)
+def test_health_data_under_hipaa_is_not_reported_as_a_state_duty(location, duty, exemption):
+    result = map_obligations(
+        sample_request(dataTypes=["health"], purpose="advertising", regulations=["hipaa"], subjectLocations=[location]),
+    )
+    assert duty not in ids(result.requiredObligations)
+    assert exemption in ids(result.recommendedObligations)
+    check = next(item for item in result.recommendedObligations if item.id == exemption)
+    assert check.sources and "outside" in check.summary
+
+
+@pytest.mark.parametrize(
+    ("location", "duty", "exemption"),
+    [
+        ("otherUsStates", "US_STATE_DPA", "US_STATE_HIPAA_EXEMPTION"),
+        ("california", "CPPA_RISK_ASSESSMENT", "CPPA_HIPAA_EXEMPTION"),
+    ],
+)
+def test_health_data_without_hipaa_still_requires_the_state_assessment(location, duty, exemption):
+    result = map_obligations(sample_request(dataTypes=["health"], regulations=["ccpa"], subjectLocations=[location]))
+    assert duty in ids(result.requiredObligations)
+    assert exemption not in ids(result.recommendedObligations)
+
+
+def test_hipaa_does_not_exempt_a_use_case_without_health_data():
+    result = map_obligations(
+        sample_request(purpose="advertising", regulations=["hipaa"], subjectLocations=["otherUsStates", "california"]),
+    )
+    assert {"US_STATE_DPA", "CPPA_RISK_ASSESSMENT"} <= set(ids(result.requiredObligations))
+    assert not {"US_STATE_HIPAA_EXEMPTION", "CPPA_HIPAA_EXEMPTION"} & set(ids(result.recommendedObligations))
+
+
+# --- US states: only what Virginia and Connecticut list ---------------------
+
+
+@pytest.mark.parametrize(
+    "answers",
+    [{"dataTypes": ["health"]}, {"purpose": "advertising"}, {"purpose": "enrichment"}],
+)
+def test_listed_heightened_risk_processing_requires_a_state_assessment(answers):
+    result = map_obligations(sample_request(subjectLocations=["otherUsStates"], **answers))
+    assert "US_STATE_DPA" in ids(result.requiredObligations)
+
+
+@pytest.mark.parametrize(
+    "answers",
+    [{"dataTypes": ["gov"]}, {"dataTypes": ["financial"]}, {"purpose": "ai"}],
+)
+def test_unlisted_processing_does_not_require_a_state_assessment(answers):
+    result = map_obligations(sample_request(subjectLocations=["otherUsStates"], **answers))
+    assert "US_STATE_DPA" not in ids(result.requiredObligations)
+
+
+@pytest.mark.parametrize("data_type", ["gov", "financial"])
+def test_government_ids_and_financial_data_flag_states_that_treat_them_as_sensitive(data_type):
+    result = map_obligations(sample_request(dataTypes=[data_type], subjectLocations=["otherUsStates"]))
+    assert "US_STATE_SENSITIVE_IDENTIFIERS" in ids(result.recommendedObligations)
+    assert result.requiredObligations == []
+
+
+# --- The UK is its own jurisdiction -----------------------------------------
+
+
+def test_uk_subjects_get_the_uk_gdpr_dpia_not_the_eu_one():
+    result = map_obligations(sample_request(dataTypes=["health"], purpose="ai", subjectLocations=["uk"]))
+    assert ids(result.requiredObligations) == ["UK_GDPR_DPIA"]
+    assert "EU_AI_ACT_CLASSIFICATION" not in ids(result.recommendedObligations)
+    dpia = result.requiredObligations[0]
+    assert any(source.url.startswith("https://www.legislation.gov.uk/") for source in dpia.sources)
+    assert not any("eur-lex" in source.url for source in dpia.sources)
+
+
+def test_eu_subjects_do_not_get_the_uk_entry():
+    result = map_obligations(sample_request(dataTypes=["health"], subjectLocations=["euEea"]))
+    assert "UK_GDPR_DPIA" not in ids(result.requiredObligations)
+
+
+def test_uk_and_eu_subjects_together_get_both_dpias():
+    result = map_obligations(sample_request(dataTypes=["health"], subjectLocations=["euEea", "uk"]))
+    assert {"GDPR_DPIA", "UK_GDPR_DPIA"} <= set(ids(result.requiredObligations))
+
+
+# --- GDPR selected, location unknown ----------------------------------------
+
+
+def test_gdpr_with_an_unconfirmed_location_flags_a_likely_dpia():
+    result = map_obligations(sample_request(dataTypes=["health"], regulations=["gdpr"], subjectLocations=["notSure"]))
+    assert result.requiredObligations == []
+    assert ids(result.recommendedObligations) == ["JURISDICTION_UNKNOWN", "GDPR_DPIA_LOCATION_UNCONFIRMED"]
+
+
+@pytest.mark.parametrize(
+    "answers",
+    [
+        {"dataTypes": ["health"], "regulations": ["none"]},
+        {"dataTypes": ["names"], "purpose": "analytics", "regulations": ["gdpr"]},
+    ],
+)
+def test_the_likely_dpia_needs_both_gdpr_and_a_dpia_trigger(answers):
+    result = map_obligations(sample_request(subjectLocations=["notSure"], **answers))
+    assert "GDPR_DPIA_LOCATION_UNCONFIRMED" not in ids(result.recommendedObligations)
+
+
+def test_the_likely_dpia_is_not_shown_once_a_location_is_known():
+    result = map_obligations(sample_request(dataTypes=["health"], regulations=["gdpr"], subjectLocations=["euEea"]))
+    assert "GDPR_DPIA_LOCATION_UNCONFIRMED" not in ids(result.recommendedObligations)
+
+
+# --- whyItApplies must be true for every answer that triggers the entry ------
+
+# A phrase each trigger value must be named by, so the explanation covers every way in.
+TRIGGER_WORDS = {
+    "subjectLocations": {
+        "euEea": "EU or EEA",
+        "uk": "United Kingdom",
+        "california": "California",
+        "otherUsStates": "US states other than California",
+        "notSure": "not confirmed",
+    },
+    "dataTypes": {"health": "health", "gov": "government", "financial": "financial"},
+    "purpose": {"advertising": "advertising", "enrichment": "enrichment", "ai": ("AI", "automated decision-making")},
+    "regulations": {"gdpr": "GDPR", "hipaa": "HIPAA"},
+}
+
+
+def _named(text, words):
+    return any(word in text for word in ((words,) if isinstance(words, str) else words))
+
+
+@pytest.mark.parametrize("entry", CATALOG["obligations"], ids=lambda entry: entry["id"])
+def test_why_it_applies_names_every_trigger(entry):
+    conditions = entry["conditions"]
+    triggers = [("subjectLocations", value) for value in conditions.get("subjectLocations", [])]
+    for clause in conditions.get("anyOf", []):
+        triggers += [(key, value) for key, values in clause.items() for value in values]
+    for key, value in triggers:
+        assert _named(entry["whyItApplies"], TRIGGER_WORDS[key][value]), (entry["id"], key, value)

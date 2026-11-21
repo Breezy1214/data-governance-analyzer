@@ -26,6 +26,7 @@ from app.scoring.models import (
     Obligation,
     ObligationResult,
     Purpose,
+    Regulation,
     SubjectLocation,
 )
 from app.scoring.rules import duplicates
@@ -38,17 +39,27 @@ CURRENT_OBLIGATIONS_VERSION = "1.0"
 
 class ObligationClause(BaseModel):
     """
-    One clause of an ``anyOf``. Every key present must match; an absent key is not a
-    constraint. ``dataTypes`` is a multi-select, so one shared value is enough, while
-    ``purpose`` is a single answer that must be one of the values listed.
+    One clause of an ``anyOf`` or ``unless``. Every key present must match; an absent key is
+    not a constraint. ``dataTypes`` and ``regulations`` are multi-selects, so one shared value
+    is enough, while ``purpose`` is a single answer that must be one of the values listed.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
     dataTypes: tuple[DataType, ...] | None = None
     purpose: tuple[Purpose, ...] | None = None
+    regulations: tuple[Regulation, ...] | None = None
+
+    @model_validator(mode="after")
+    def must_constrain_something(self) -> ObligationClause:
+        # An empty clause matches every answer: in ``unless`` it would silently withhold a duty.
+        if self.dataTypes is None and self.purpose is None and self.regulations is None:
+            raise ValueError("A condition clause must constrain at least one answer")
+        return self
 
     def matches(self, request: AssessmentRequest) -> bool:
         if self.dataTypes is not None and not set(self.dataTypes) & set(request.dataTypes):
+            return False
+        if self.regulations is not None and not set(self.regulations) & set(request.regulations):
             return False
         return self.purpose is None or request.purpose in self.purpose
 
@@ -57,16 +68,21 @@ class ObligationConditions(BaseModel):
     """
     ANDed; an omitted condition is not a constraint. With no ``subjectLocations`` an entry
     is jurisdiction-independent; otherwise one place the user picked must be listed, so
-    "notSure" matches only the entry written for an unknown jurisdiction. With ``anyOf``,
+    "notSure" matches only entries written for an unknown jurisdiction. With ``anyOf``,
     at least one clause must hold: living in the EU is not by itself a reason for a DPIA.
+    If any ``unless`` clause holds, the entry does not apply, as where a statute exempts data
+    that another law already governs.
     """
 
     model_config = ConfigDict(extra="forbid", frozen=True)
     subjectLocations: tuple[SubjectLocation, ...] = ()
     anyOf: tuple[ObligationClause, ...] = ()
+    unless: tuple[ObligationClause, ...] = ()
 
     def met_by(self, request: AssessmentRequest) -> bool:
         if self.subjectLocations and not set(self.subjectLocations) & set(request.subjectLocations):
+            return False
+        if any(clause.matches(request) for clause in self.unless):
             return False
         return not self.anyOf or any(clause.matches(request) for clause in self.anyOf)
 
@@ -105,6 +121,14 @@ class ObligationCatalog(BaseModel):
             unknown = set(entry.sourceIds) - self.sources.keys()
             if unknown:
                 raise ValueError(f"{entry.id} cites unknown sources: {unknown}")
+            # An exemption that withholds a required duty must be answered by a recommended entry
+            # for the same places that fires on the same clause; otherwise the duty silently vanishes.
+            if entry.status == "required":
+                for clause in entry.conditions.unless:
+                    if not any(other.status != "required"
+                               and other.conditions.subjectLocations == entry.conditions.subjectLocations
+                               and clause in other.conditions.anyOf for other in self.obligations):
+                        raise ValueError(f"{entry.id} has an exemption with no recommended entry to flag it")
         return self
 
 

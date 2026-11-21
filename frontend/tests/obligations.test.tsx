@@ -93,9 +93,10 @@ describe("the recorded backend response", () => {
     expect(isAssessmentResult(clinic.result)).toBe(true);
   });
 
-  it("carries a required duty with a cited primary source", () => {
-    const [first] = clinic.result.requiredObligations;
-    expect(first.id).toBe("US_STATE_DPA");
+  it("asks about the HIPAA exemption, with a cited primary source, rather than asserting a state duty", () => {
+    expect(clinic.result.requiredObligations).toEqual([]);
+    const [first] = clinic.result.recommendedObligations;
+    expect(first.id).toBe("US_STATE_HIPAA_EXEMPTION");
     expect(first.sources.length).toBeGreaterThan(0);
     expect(first.sources.every((source) => source.url.startsWith("https://"))).toBe(true);
   });
@@ -103,7 +104,7 @@ describe("the recorded backend response", () => {
   it("renders in the panel without crashing on real data", () => {
     render(<ObligationsView result={clinic.result as AssessmentResult} />);
     expect(screen.getByRole("heading", { name: /what the law requires/i })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: clinic.result.requiredObligations[0].title })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: clinic.result.recommendedObligations[0].title })).toBeTruthy();
   });
 });
 
@@ -124,7 +125,7 @@ describe("the obligations panel", () => {
 
   it("says which jurisdiction the answer was based on", () => {
     render(<ObligationsView input={input} result={assessmentResult} />);
-    expect(screen.getByText(/Based on subjects in European Union, EEA, or UK/)).toBeTruthy();
+    expect(screen.getByText(/Based on subjects in European Union or EEA/)).toBeTruthy();
   });
 
   it("says plainly that the jurisdiction is unconfirmed rather than naming Not sure", () => {
@@ -187,7 +188,7 @@ describe("the obligations pages of the report", () => {
     const pairs = responses?.kind === "pairs" ? responses.pairs : [];
     expect(pairs).toContainEqual({
       label: "Where do the people in this data live?",
-      value: "European Union, EEA, or UK",
+      value: "European Union or EEA",
     });
   });
 
