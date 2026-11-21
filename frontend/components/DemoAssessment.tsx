@@ -11,9 +11,8 @@ const DEMO_STATS: Stat[] = [
 
 function ScenarioPicker({ prefill }: { prefill: Prefill }) {
   return (
-    <section className="card scenario-picker" aria-labelledby="scenario-heading">
+    <section className="card" aria-labelledby="scenario-heading">
       <h3 className="card-title" id="scenario-heading">Start from a sample</h3>
-      <p className="lede">Pick a scenario to fill in every answer, or describe your own use case below.</p>
       <ul className="scenario-list">
         {DEMO_SCENARIOS.map((scenario) => (
           <li key={scenario.id}>

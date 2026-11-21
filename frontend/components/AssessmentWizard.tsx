@@ -491,10 +491,7 @@ export function AssessmentWizard({
         </div>
 
         <header className="page-header">
-          <div>
-            <h1>Readiness Assessment</h1>
-            <p>Describe a data initiative in plain language. We’ll surface governance concerns and the controls needed to proceed.</p>
-          </div>
+          <h1>Readiness Assessment</h1>
           {result && (
             <div className="header-chips">
               <span className="chip">Rubric v{result.rulesVersion} · {result.mappingApprovalStatus === "approved" ? "approved" : "approval pending"}</span>
@@ -520,7 +517,6 @@ export function AssessmentWizard({
           {step === 0 && (
             <div className="step-panel">
               <h2 ref={mainHeading} tabIndex={-1}>What are you proposing?</h2>
-              <p className="lede">Include what data is involved, who needs it, and the outcome you want.</p>
               {notice && <p className="sample-note">{notice}</p>}
               {Intro && <Intro prefill={prefill} />}
               <div className="card">
@@ -597,7 +593,6 @@ export function AssessmentWizard({
           {step === 1 && (
             <div className="step-panel">
               <h2 ref={mainHeading} tabIndex={-1}>How will the data be handled?</h2>
-              <p className="lede">Answer based on the planned operating model—not the best-case outcome.</p>
               {sample && <p className="sample-note">Started from the sample “{sample}”. Change any answer, then select Assess risk.</p>}
 
               <div className="card">
@@ -660,7 +655,7 @@ export function AssessmentWizard({
 
           {step === 2 && result && (
             <div className="step-panel risk-result" data-risk={result.level.toLowerCase()}>
-              <h2 ref={mainHeading} tabIndex={-1}>The proposed use case is <em><span className="risk-icon" aria-hidden="true" />{result.level.toLowerCase()} risk.</em></h2>
+              <h2 ref={mainHeading} tabIndex={-1}>The proposed use case is <em>{result.level.toLowerCase()} risk.</em></h2>
               {saveStatus}
               <ScoreBreakdown result={result} />
               <div className="actions"><button className="secondary" type="button" onClick={() => moveTo(1)}>← Back</button><button className="primary" type="button" onClick={() => moveTo(3)}>See recommendations <span>→</span></button></div>
@@ -673,7 +668,6 @@ export function AssessmentWizard({
               data-risk={result.level.toLowerCase()}
             >
               <h2 ref={mainHeading} tabIndex={-1}>Controls before approval.</h2>
-              <p className="lede">Use this record to begin privacy, security, and business-owner review.</p>
               {scoredAnswers && <SafeguardSimulator input={scoredAnswers} result={result} endpoint={simulationEndpoint} onPlanChange={setSimulated} />}
 
               {/* Rendered outside the scoredAnswers guard below, unlike the record: the
