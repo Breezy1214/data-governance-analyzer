@@ -131,13 +131,11 @@ function SimulatorPanel({ simulation, applied, onApplyPlan, onClear }: {
     <section ref={panel} className="card simulator" aria-labelledby="simulator-heading">
       <div className="simulator-head">
         <h4 id="simulator-heading">What-if safeguard simulator</h4>
-        <span className="badge">Not saved</span>
       </div>
       <div className="simulator-scores">
         <div className="simulator-assessed" data-risk={assessed.level.toLowerCase()}>
           <span className="simulator-label">Assessed score</span>
           <b className="risk-label">{assessed.score}/100 · {assessed.level}</b>
-          <span className="method-note">This is the record. Simulating never changes it.</span>
         </div>
         <div className="simulator-simulated" data-risk={current.level.toLowerCase()}>
           <ScoreRing score={current.score} display={<span aria-hidden="true">{shown}</span>} />

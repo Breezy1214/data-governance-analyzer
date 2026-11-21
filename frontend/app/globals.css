@@ -129,12 +129,10 @@ button, input, textarea, select { font: inherit; }
 .workspace { flex: 1; display: grid; grid-template-columns: 270px minmax(0, 1fr); align-items: start; gap: 24px; padding-bottom: 32px; }
 .stat-rail { position: sticky; top: 16px; display: grid; gap: 14px; }
 .stat-card { padding: 16px 18px; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); }
-.stat-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; }
+.stat-title { font-size: 14px; font-weight: 500; }
 .badge { padding: 3px 8px; border-radius: 6px; background: var(--brand-soft); color: var(--brand); font-size: 12px; font-weight: 500; white-space: nowrap; }
-.stat-value { margin: 10px 0 6px; color: var(--brand); font-size: 30px; letter-spacing: -.02em; line-height: 1.1; overflow-wrap: anywhere; }
+.stat-value { margin: 10px 0 0; color: var(--brand); font-size: 30px; letter-spacing: -.02em; line-height: 1.1; overflow-wrap: anywhere; }
 .stat-value small { margin-left: 6px; color: var(--muted); font-size: 14px; letter-spacing: 0; }
-.stat-detail { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
-.stat-detail b { color: var(--ink); font-weight: 600; }
 
 /* The panel spans the workspace unless the stat rail sits beside it. */
 .step-panel { grid-column: 1 / -1; max-width: 1040px; min-width: 0; animation: enter .35s ease both; }
@@ -325,12 +323,11 @@ textarea::placeholder { color: var(--muted); }
 .recommendation-why { margin-top: 10px; }
 /* Legal obligations (SCRUM-33). "Required" is set apart from "Recommended" so the
    two can never be skim-read as the same strength of claim. */
-.obligation-group + .obligation-group { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
-.obligation-group > h4 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 600; }
-.obligation-group > h4 .outcome-counts { font-size: 12px; }
-.obligation-group > .method-note { margin: 4px 0 0; }
+.obligation-group { margin-top: 18px; }
+.obligation-group + .obligation-group { margin-top: 26px; }
+.obligation-group > h4 { margin: 0; font-size: 15px; font-weight: 600; }
 .obligation-list { list-style: none; display: grid; gap: 14px; margin: 14px 0 0; padding: 0; }
-.obligation-list > li { padding: 14px 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--paper); }
+.obligation-list > li { padding: 14px 16px; border-radius: 10px; background: var(--paper); }
 .obligation-list > li > h5 { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
 .obligation-list > li > p { margin: 0; font-size: 14px; line-height: 1.55; }
 .obligation-list .recommendation-references { background: var(--surface); }

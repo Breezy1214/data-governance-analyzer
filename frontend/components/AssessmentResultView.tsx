@@ -89,7 +89,6 @@ export function ScoreBreakdown({ result }: { result: AssessmentResult }) {
             </li>
           ))}
         </ul>
-        <p className="method-note">Transparent rules, capped at 100. Review the versioned rubric for assumptions and thresholds.</p>
       </div>
     </div>
   );
@@ -150,16 +149,11 @@ export function RecommendationsView({ result, order = result.recommendations, to
   </>;
 }
 
-/**
- * One strength of claim: all Required duties, or all Recommended ones. They are rendered
- * by separate calls rather than one merged list so the two can never blur together.
- * Renders nothing when empty, so an absent group leaves no stray heading behind.
- */
-function ObligationList({ heading, blurb, items }: { heading: string; blurb: string; items: Obligation[] }) {
+/** One strength of claim, Required or Recommended, kept as separate lists so the two never blur together. */
+function ObligationList({ heading, items }: { heading: string; items: Obligation[] }) {
   return items.length > 0 && (
     <div className="obligation-group">
-      <h4>{heading} <span className="outcome-counts">{items.length}</span></h4>
-      <p className="method-note">{blurb}</p>
+      <h4>{heading}</h4>
       <ul className="obligation-list">
         {items.map((item) => (
           <li key={item.id}>
@@ -205,16 +199,8 @@ export function ObligationsView({ input, result }: { input?: AssessmentInput; re
           answers. {NOT_A_LEGAL_OPINION}
         </p>
       ) : <>
-        <ObligationList
-          heading="Required"
-          blurb="A documented assessment the jurisdiction obliges you to carry out."
-          items={required}
-        />
-        <ObligationList
-          heading="Recommended"
-          blurb="Not obligatory on these answers, but the regulator or standard advises it."
-          items={recommended}
-        />
+        <ObligationList heading="Required" items={required} />
+        <ObligationList heading="Recommended" items={recommended} />
       </>}
       <p className="method-note">
         {result.obligationsDisclaimer} Obligations catalog v{result.obligationsVersion}; citations
