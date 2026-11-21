@@ -13,14 +13,12 @@ export const metadata: Metadata = { title: "My assessments · Data Governance Re
 export default async function MyAssessments() {
   const { session, entries } = await loadRegister();
   return (
-    <RegisterShell email={session.user.email} section="My assessments" current={REGISTER_PATH} title="My assessments"
-      intro="Every assessment you complete is saved here with its answers, result and versions. Use-case descriptions are never saved.">
+    <RegisterShell email={session.user.email} section="My assessments" current={REGISTER_PATH} title="My assessments">
       <div className="step-panel">
         {entries.length === 0 ? (
           <div className="card register-empty">
             <span className="empty-icon"><Icon name="register" size={24} /></span>
             <h2>No saved assessments yet</h2>
-            <p className="lede">Complete an assessment and its result is saved here automatically.</p>
             <Link className="primary" href="/">Start an assessment <span>→</span></Link>
           </div>
         ) : (

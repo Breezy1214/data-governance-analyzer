@@ -14,8 +14,7 @@ export default async function ReviewsPage() {
   const { session, data: [workspaces, queue] } = await signedInRead((token) =>
     Promise.all([reviewWorkspaces(token), reviewQueue(token)]));
   return (
-    <RegisterShell email={session.user.email} section="Workspace reviews" current="/reviews" title="Workspace reviews"
-      intro="Decide on your team’s submissions and choose who reviews yours.">
+    <RegisterShell email={session.user.email} section="Workspace reviews" current="/reviews" title="Workspace reviews">
       <div className="step-panel">
         <div className="card">
           <h2 className="card-title">Awaiting your decision</h2>

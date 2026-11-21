@@ -68,7 +68,7 @@
 * { box-sizing: border-box; }
 .auth-page { width: min(100% - 40px, 460px); margin: 72px auto; }
 .auth-heading h1 { font-size: 32px; line-height: 1.2; letter-spacing: 0; margin: 16px 0; }
-.auth-heading p, .auth-note { color: var(--muted); line-height: 1.6; }
+.auth-note { color: var(--muted); line-height: 1.6; }
 .auth-form { margin-top: 32px; display: grid; gap: 12px; }
 .auth-form label { font-size: 14px; font-weight: 600; }
 .auth-form input { min-width: 0; min-height: 50px; padding: 12px; }
@@ -95,8 +95,7 @@ button, input, textarea, select { font: inherit; }
 .sidebar { position: sticky; top: 0; height: 100svh; overflow-y: auto; display: flex; flex-direction: column; padding: 22px 16px; background: var(--surface); }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 22px; color: var(--ink); text-decoration: none; }
 .brand-mark { flex: 0 0 auto; color: var(--brand); }
-.brand b { display: block; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
-.brand small { display: block; margin-top: 1px; color: var(--muted); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
+.brand b { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
 .brand:hover b { color: var(--brand); }
 .nav-label { margin: 6px 10px 10px; color: var(--muted); font-size: 13px; }
 .step-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; }
@@ -122,8 +121,8 @@ button, input, textarea, select { font: inherit; }
 /* The page label takes the spare width, so the theme switch and account controls sit at the end. */
 .topbar > :is(b, .breadcrumbs) { margin-right: auto; }
 .page-header { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 16px 24px; margin: 14px 0 26px; }
-.page-header h1 { margin: 0 0 6px; font-size: clamp(26px, 2.4vw, 32px); font-weight: 500; letter-spacing: -.02em; }
-.page-header p { margin: 0; max-width: 62ch; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.page-header h1 { margin: 0; font-size: clamp(26px, 2.4vw, 32px); font-weight: 500; letter-spacing: -.02em; }
+.page-header p { margin: 6px 0 0; max-width: 62ch; color: var(--muted); font-size: 14px; line-height: 1.5; }
 .header-chips { display: flex; gap: 10px; }
 .chip { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border: 1px solid transparent; border-radius: 10px; background: var(--surface); font-size: 14px; white-space: nowrap; }
 
@@ -144,7 +143,7 @@ button, input, textarea, select { font: inherit; }
 .workspace h2 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -.01em; line-height: 1.3; }
 .workspace h2 em { color: var(--accent-strong); font-style: normal; }
 .workspace .risk-result h2 em { color: var(--risk-color); }
-.lede { margin: 6px 0 18px; max-width: 62ch; color: var(--muted); font-size: 14px; line-height: 1.55; }
+.step-panel > h2 { margin-bottom: 18px; }
 .card { padding: clamp(18px, 2.4vw, 28px); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); }
 .workspace .card-title { margin: 0 0 16px; font-size: 17px; font-weight: 500; }
 
@@ -181,15 +180,14 @@ textarea::placeholder { color: var(--muted); }
 .dropzone button { flex: 0 0 auto; }
 .import-status:empty { margin: 0; }
 
-/* Alerts share one shape: icon, tint and text, so the state is never carried by colour alone.
+/* Alerts share one shape: a tinted box around the text.
    Info is the default; .save-note is success, .limitations a warning and .error a failure. */
-.sample-note, .save-note, .limitations, .warning-note, .error { --alert-color: var(--brand); --alert-bg: var(--brand-soft); --alert-icon: "i"; position: relative; padding: 10px 14px 10px 42px; border-radius: 10px; background: var(--alert-bg); color: var(--ink); font-size: 14px; line-height: 1.5; }
-:is(.sample-note, .save-note, .limitations, .warning-note, .error)::before { content: var(--alert-icon) / ""; position: absolute; top: 12px; left: 14px; width: 18px; height: 18px; border-radius: 50%; background: var(--alert-color); color: var(--surface); font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; }
+.sample-note, .save-note, .limitations, .warning-note, .error { padding: 10px 14px; border-radius: 10px; background: var(--brand-soft); color: var(--ink); font-size: 14px; line-height: 1.5; }
 .sample-note { margin: 0 0 18px; }
-.save-note { --alert-color: var(--success); --alert-bg: var(--success-bg); --alert-icon: "✓"; margin: 14px 0 0; }
-.limitations, .warning-note { --alert-color: var(--warning); --alert-bg: var(--warning-bg); --alert-icon: "!"; }
+.save-note { background: var(--success-bg); margin: 14px 0 0; }
+.limitations, .warning-note { background: var(--warning-bg); }
 .limitations { margin-top: 18px; }
-.error { --alert-color: var(--danger); --alert-bg: var(--danger-bg); --alert-icon: "!"; margin: 18px 0 0; color: var(--danger); font-weight: 600; }
+.error { background: var(--danger-bg); margin: 18px 0 0; color: var(--danger); font-weight: 600; }
 .error:has(> button) { display: flex; align-items: center; gap: 10px; }
 
 .actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-top: 24px; }
@@ -236,7 +234,6 @@ textarea::placeholder { color: var(--muted); }
 :is(.choice[aria-pressed="true"], .choice:has([type="checkbox"]:checked)) .choice-mark::after { content: "✓" / ""; }
 .choice:has([type="radio"]:checked) .choice-mark::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--on-brand); }
 .binary-row .choice { min-width: 110px; }
-.scenario-picker .lede { margin-top: -8px; }
 .scenario-list { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
 .scenario { width: 100%; height: 100%; display: grid; align-content: start; justify-items: start; gap: 8px; padding: 14px 16px; border-radius: 12px; }
 .scenario b { font-size: 15px; font-weight: 600; line-height: 1.35; }
