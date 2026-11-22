@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-SCHEMA_VERSION = "3.0"
+SCHEMA_VERSION = "3.1"
 
 DataType = Literal["names", "emails", "phone", "postal", "device", "adId", "gov", "health", "financial"]
 Purpose = Literal["overlap", "enrichment", "healthResearch", "fraud", "advertising", "ai", "analytics", "other"]
@@ -14,6 +14,7 @@ Participants = Literal["internal", "onePartner", "multiplePartners"]
 IdentifierProtection = Literal["notExchanged", "cleartext", "hashedTokenized", "encryptedDecrypted", "cleanRoom", "notSure"]
 EnvironmentControl = Literal["own", "partner", "thirdParty", "notSure"]
 Regulation = Literal["gdpr", "hipaa", "ccpa", "none", "notSure"]
+SubjectLocation = Literal["euEea", "uk", "california", "otherUsStates", "other", "notSure"]
 YesNo = Literal["yes", "no"]
 YesNoUnsure = Literal["yes", "no", "notSure"]
 RiskLevel = Literal["LOW", "MEDIUM", "HIGH"]
@@ -29,7 +30,9 @@ class AssessmentRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    schemaVersion: Literal["3.0"] = SCHEMA_VERSION
+    # 3.0 payloads stay valid: subjectLocations was added in 3.1 and defaults to
+    # "notSure", which withholds every jurisdiction-specific obligation.
+    schemaVersion: Literal["3.0", "3.1"] = SCHEMA_VERSION
     dataTypes: list[DataType] = Field(min_length=1, max_length=9)
     purpose: Purpose
     participants: Participants
@@ -42,12 +45,23 @@ class AssessmentRequest(BaseModel):
     retainedArtifacts: YesNoUnsure
     secondaryUse: YesNo
     regulations: list[Regulation] = Field(min_length=1, max_length=5)
+    subjectLocations: list[SubjectLocation] = Field(
+        default_factory=lambda: ["notSure"], min_length=1, max_length=5
+    )
     identifierConsistency: YesNoUnsure
 
     @field_validator("dataTypes")
     @classmethod
     def data_types_must_be_unique(cls, value: list[DataType]) -> list[DataType]:
         _require_unique(value, "data types")
+        return value
+
+    @field_validator("subjectLocations")
+    @classmethod
+    def subject_locations_must_be_consistent(cls, value: list[SubjectLocation]) -> list[SubjectLocation]:
+        _require_unique(value, "subject locations")
+        if len(value) > 1 and "notSure" in value:
+            raise ValueError("'notSure' cannot be combined with other subject locations")
         return value
 
     @field_validator("regulations")
@@ -92,7 +106,42 @@ class RecommendationResult(BaseModel):
     recommendations: list[Recommendation]
 
 
-class ScoredAssessment(RecommendationResult):
+class CatalogSource(BaseModel):
+    """A primary source a catalog entry cites. Rendered as a link, so HTTPS only."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    publisher: str = Field(min_length=1)
+    title: str = Field(min_length=1)
+    url: str = Field(pattern=r"^https://")
+
+
+class Obligation(BaseModel):
+    """One documented assessment a jurisdiction requires or recommends."""
+
+    id: str
+    status: str
+    title: str
+    summary: str
+    whyItApplies: str
+    deadline: str
+    sources: list[CatalogSource]
+
+
+class ObligationResult(BaseModel):
+    """
+    The obligations half of a scoring response. The two lists are kept apart all the way
+    out to the client because "the law requires this" and "a regulator advises this" are
+    different claims; merging them anywhere would overstate the weaker one.
+    """
+
+    obligationsVersion: str
+    obligationsCheckedOn: str
+    obligationsDisclaimer: str
+    requiredObligations: list[Obligation]
+    recommendedObligations: list[Obligation]
+
+
+class ScoredAssessment(RecommendationResult, ObligationResult):
     """Deterministic scoring output with full attribution."""
 
     schemaVersion: str

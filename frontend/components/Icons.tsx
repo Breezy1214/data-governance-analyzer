@@ -42,7 +42,7 @@ export function Brand({ href = "/" }: { href?: string }) {
   return (
     <Link className="brand" href={href} aria-label="Data Governance Readiness Analyzer home">
       <BrandMark />
-      <span><b>Readiness</b><small>Data governance</small></span>
+      <b>Readiness</b>
     </Link>
   );
 }

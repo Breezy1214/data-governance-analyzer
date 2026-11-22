@@ -6,14 +6,18 @@ import {
   ChoiceField,
   DATA_TYPE_LABELS,
   PURPOSE_LABELS,
+  Obligation,
   QUESTION_LABELS,
   REGULATION_LABELS,
   Recommendation,
   RiskLevel,
+  hasObligations,
+  subjectLocationText,
 } from "./assessment";
 import { redactSensitiveData } from "./sensitive-data";
 import type { SimulatedPlan } from "./simulation";
 import { PALETTE, RISK_COLORS } from "./theme";
+import type { ReviewEvent } from "./review";
 
 // Built and rendered in the browser, never uploaded (docs/data-handling.md). buildReportModel is pure and omits internal rule ids.
 
@@ -21,7 +25,7 @@ export const DISCLAIMER =
   "This report is decision support, not legal advice. It does not determine compliance with HIPAA, PCI DSS, GDPR, CCPA/CPRA, or any other regulation. Specialist legal, privacy, and security review may still be required.";
 
 // Attribution wording, shared by the app and the report so the two can't drift apart.
-export const BASED_ON_LABEL = "Based on your answers:";
+export const BASED_ON_LABEL = "Based on your answers";
 export const EVERY_ASSESSMENT_LABEL = "Applies to every assessment.";
 export const REFERENCE_HEADING = "Regulatory reference";
 
@@ -32,6 +36,9 @@ export type ReportSection = (
 ) & { newPage?: boolean };
 
 export const SIMULATION_HEADING = "What-if simulation: not part of this assessment";
+export const OBLIGATIONS_HEADING = "What the law requires";
+export const NOT_A_LEGAL_OPINION =
+  "That is not a legal opinion: an obligation can still apply for reasons this questionnaire does not ask about.";
 
 export type ReportModel = {
   title: string;
@@ -54,16 +61,76 @@ export function formatCheckedOn(value: string): string {
 }
 
 function recommendationText(item: Recommendation): string {
-  const basis = item.basedOn.length ? `${BASED_ON_LABEL} ${item.basedOn.join(", ")}.` : EVERY_ASSESSMENT_LABEL;
+  const basis = item.basedOn.length ? `${BASED_ON_LABEL}: ${item.basedOn.join(", ")}.` : EVERY_ASSESSMENT_LABEL;
   const references = item.references.map((entry) =>
     `${REFERENCE_HEADING}: ${entry.statement} Source: ${entry.sourceTitle}, ${entry.sourceUrl}`);
   return [item.action, `Why this applies: ${item.rationale}`, basis, ...references].join(" ");
+}
+
+/**
+ * One obligation flattened to a single list item. The PDF has no links, so each source is
+ * spelled out in full: a reader with the paper copy must still be able to reach the statute.
+ */
+function obligationText(item: Obligation): string {
+  const sources = item.sources.map((source) => `Source: ${source.publisher}, ${source.title}, ${source.url}`);
+  return [
+    `${item.title}.`,
+    item.summary,
+    `Why it applies: ${item.whyItApplies}`,
+    `Deadline: ${item.deadline}`,
+    ...sources,
+  ].join(" ");
+}
+
+/**
+ * The legal obligations pages (SCRUM-33). Omitted for a result scored before
+ * schema 3.1 carried them, so a reader never reads silence as "nothing applies".
+ */
+function obligationSections(result: AssessmentResult): ReportSection[] {
+  if (!hasObligations(result)) return [];
+  const { requiredObligations: required, recommendedObligations: recommended } = result;
+  const intro: ReportSection = {
+    heading: OBLIGATIONS_HEADING,
+    kind: "paragraph",
+    newPage: true,
+    body: `${result.obligationsDisclaimer} Obligations catalog v${result.obligationsVersion}. `
+      + `Citations checked ${formatCheckedOn(result.obligationsCheckedOn)}.`,
+  };
+  if (required.length === 0 && recommended.length === 0) {
+    return [intro, {
+      heading: "No documented assessment was triggered",
+      kind: "paragraph",
+      body: `No entry in this catalog version is triggered by these answers. ${NOT_A_LEGAL_OPINION}`,
+    }];
+  }
+  const groups: [string, Obligation[]][] = [
+    ["Required: the jurisdiction obliges a documented assessment", required],
+    ["Recommended: advised, but not obligatory on these answers", recommended],
+  ];
+  return [intro, ...groups.filter(([, items]) => items.length > 0).map(([heading, items]): ReportSection => ({
+    heading, kind: "list", ordered: true, items: items.map(obligationText),
+  }))];
+}
+
+function signOffSection(approval: ReviewEvent): ReportSection {
+  const recorded = approval.actor_id ? [
+    { label: "Reviewer", value: approval.actor_name },
+    { label: "Reviewer account ID", value: approval.actor_id },
+    { label: "Approved at", value: formatAssessedAt(approval.occurred_at) },
+    { label: "Assessment version", value: `${approval.assessment_id} / ${approval.version}` },
+    { label: "Decision comment", value: redactSensitiveData(approval.comment).trim() },
+    { label: "Rubric and catalog", value: `${approval.rules_version} / ${approval.mapping_version}` },
+  ] : [{ label: "Reviewer", value: "Not on record. This version was approved before sign-off records were kept." }];
+  return { heading: "Review sign-off", kind: "pairs", pairs: [
+    { label: "Scope", value: "Approval applies to this saved assessment, not to a what-if simulation." }, ...recorded,
+  ] };
 }
 
 export function buildReportModel(
   input: AssessmentInput,
   result: AssessmentResult,
   simulated: SimulatedPlan | null = null,
+  signOff?: ReviewEvent,
 ): ReportModel {
   const sections: ReportSection[] = [
     { heading: "Use case", kind: "paragraph", body: redactSensitiveData(input.description).trim() },
@@ -80,6 +147,10 @@ export function buildReportModel(
         {
           label: QUESTION_LABELS.regulations,
           value: input.regulations.map((item) => REGULATION_LABELS[item]).join(", ") || "Not answered",
+        },
+        {
+          label: QUESTION_LABELS.subjectLocations,
+          value: subjectLocationText(input.subjectLocations) || "Not answered",
         },
       ],
     },
@@ -115,6 +186,9 @@ export function buildReportModel(
     });
   }
 
+  sections.push(...obligationSections(result));
+
+  if (signOff) sections.push(signOffSection(signOff));
   if (simulated) sections.push(...simulationSections(simulated));
 
   sections.push({ heading: "Disclaimer", kind: "paragraph", body: DISCLAIMER });
@@ -127,6 +201,7 @@ export function buildReportModel(
       { label: "Recommendation catalog version", value: result.mappingVersion },
       { label: "Catalog approval", value: result.mappingApprovalStatus === "approved" ? "Approved" : "Approval pending" },
       { label: "Sources checked", value: formatCheckedOn(result.sourcesCheckedOn) },
+      ...(hasObligations(result) ? [{ label: "Obligations catalog version", value: result.obligationsVersion }] : []),
     ],
     risk: { level: result.level, score: result.score },
     sections,
@@ -231,14 +306,11 @@ export async function renderAssessmentPdf(model: ReportModel): Promise<Doc> {
   writeLines(model.meta.flatMap((item) => wrap(doc, `${item.label}: ${item.value}`, CONTENT_WIDTH)));
   y += 6;
 
-  // Risk banner: shape and text label, so the level never depends on colour.
-  const riskColor = RISK_COLORS[model.risk.level];
-  doc.setFillColor(riskColor);
-  drawRiskShape(doc, model.risk.level, MARGIN + 5, y - 4);
+  // Risk banner: the text label carries the level, so it never depends on colour.
   doc.setFont("helvetica", "bold");
   doc.setFontSize(12);
-  doc.setTextColor(riskColor);
-  doc.text(`${model.risk.level} RISK · ${model.risk.score} / 100`, MARGIN + 16, y);
+  doc.setTextColor(RISK_COLORS[model.risk.level]);
+  doc.text(`${model.risk.level} RISK · ${model.risk.score} / 100`, MARGIN, y);
   doc.setTextColor(PALETTE.ink);
   y += 14;
   doc.setDrawColor(PALETTE.line);
@@ -305,16 +377,6 @@ function firstBlockLines(doc: Doc, section: ReportSection): number {
   return section.items.length ? measure(section.items[0], CONTENT_WIDTH - 18) : 0;
 }
 
-/** Matches the in-app icons: circle (low), diamond (medium), triangle (high). */
-function drawRiskShape(doc: Doc, level: RiskLevel, x: number, y: number) {
-  const r = 4.5;
-  if (level === "LOW") doc.circle(x, y, r, "F");
-  else if (level === "MEDIUM") {
-    doc.triangle(x - r, y, x, y - r, x + r, y, "F");
-    doc.triangle(x - r, y, x, y + r, x + r, y, "F");
-  } else doc.triangle(x - r, y + r, x, y - r, x + r, y + r, "F");
-}
-
 const REPORT_FILENAME = "data-governance-assessment.pdf";
 
 /** Throws on failure so the caller can show an error. */
@@ -323,8 +385,9 @@ export async function downloadAssessmentReport(
   result: AssessmentResult,
   simulated: SimulatedPlan | null = null,
   signal?: AbortSignal,
+  signOff?: ReviewEvent,
 ): Promise<void> {
   if (signal?.aborted) return;
-  const doc = await renderAssessmentPdf(buildReportModel(input, result, simulated));
+  const doc = await renderAssessmentPdf(buildReportModel(input, result, simulated, signOff));
   if (!signal?.aborted) doc.save(REPORT_FILENAME);
 }

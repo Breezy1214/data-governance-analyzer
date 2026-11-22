@@ -35,6 +35,7 @@ password's SHA-1 hash leave the server.
 | `combined` | `COMBINED_REIDENTIFICATION` rule and combination guidance | Yes | Draft; register |
 | `secondaryUse` | `SECONDARY_USE` rule and secondary-use approval gate | Yes | Draft; register |
 | `regulations` | Specialist-review notes. Not scored. | Yes | Draft; register |
+| `subjectLocations` | Looks up the legal obligations listed with the result ([Legal obligations](legal-obligations-v1.0.md)). Not scored. | Yes | Draft; register |
 | `identifierConsistency` | `IDENTIFIERS_INCONSISTENT` signal and data-preparation guidance. Not scored. | Yes | Draft; register |
 | `schemaVersion` | API contract versioning | Yes | Register |
 

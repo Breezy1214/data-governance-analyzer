@@ -34,7 +34,7 @@ def test_assessment_returns_transparent_score():
     body = response.json()
     assert body["score"] == 28
     assert body["level"] == "LOW"
-    assert body["schemaVersion"] == "3.0"
+    assert body["schemaVersion"] == "3.1"
     assert body["rulesVersion"] == "2.0"
     assert body["mappingVersion"] == "2.0"
     assert body["maxFactorPoints"] == 24

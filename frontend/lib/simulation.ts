@@ -90,14 +90,11 @@ export function pointsRemoved(simulation: Simulation, applied: ReadonlySet<strin
   return simulation.outcomes[mask & ~bit].score - simulation.outcomes[mask | bit].score;
 }
 
-/** One line that turns the recommendations into a plan. */
-export function planSummary(simulation: Simulation): string {
-  const { plan, assessed } = simulation;
-  if (!plan.applied.length) return "This use case is already LOW risk. The safeguards below would lower the score further.";
-  const these = plan.applied.length === 1 ? "this safeguard" : `these ${plan.applied.length} safeguards`;
-  if (plan.level === "LOW") return `Apply ${these} to reach LOW risk (${assessed.score} → ${plan.score}).`;
-  return `Applying ${these} brings the score from ${assessed.score} to ${plan.score} (${plan.level}). `
-    + "Reaching LOW would mean changing the use case itself: its data, partners, or purpose.";
+/** What the best plan can't do: null when it reaches low risk or there is nothing to apply. */
+export function planLimit(simulation: Simulation): string | null {
+  const { plan } = simulation;
+  if (!plan.applied.length || plan.level === "LOW") return null;
+  return "Low risk needs changes to the data, partners, or purpose.";
 }
 
 /** The question a safeguard answers differently, and its new answer, in the questionnaire's words. */
