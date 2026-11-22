@@ -3,11 +3,11 @@ import { suggestAnswers, type Suggestion } from "../lib/prefill";
 import corpus from "./fixtures/prefill-corpus.json";
 import scenarios from "./lib-demo-scenarios";
 
-/** The 13 questions the questionnaire asks. */
+/** Every question the questionnaire asks. subjectLocations arrived with SCRUM-33. */
 const FIELDS = [
-  "dataTypes", "purpose", "regulations", "participants", "environmentControl",
-  "identifierProtection", "custodyChange", "reusableKeys", "retainedArtifacts",
-  "smallResults", "combined", "secondaryUse", "identifierConsistency",
+  "dataTypes", "purpose", "regulations", "subjectLocations", "participants",
+  "environmentControl", "identifierProtection", "custodyChange", "reusableKeys",
+  "retainedArtifacts", "smallResults", "combined", "secondaryUse", "identifierConsistency",
 ] as const;
 
 function draftFor(text: string, field: string): Suggestion | undefined {
@@ -43,7 +43,7 @@ describe("the pre-fill corpus", () => {
 });
 
 describe("drafting a whole scenario", () => {
-  it.each(scenarios.map((s) => [s.id, s] as const))("%s matches at least 10 of 13", (_id, scenario) => {
+  it.each(scenarios.map((s) => [s.id, s] as const))("%s drafts at least 10 answers correctly", (_id, scenario) => {
     const drafts = new Map(suggestAnswers(scenario.input.description).map((d) => [d.field, d]));
     const hits = FIELDS.filter((field) => matches(scenario.input[field], drafts.get(field)?.value));
     expect(hits.length).toBeGreaterThanOrEqual(10);

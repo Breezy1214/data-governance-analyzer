@@ -264,6 +264,27 @@
     "ccpa"
    ],
    "text": "we serve consumers in California"
+  },
+  {
+   "field": "subjectLocations",
+   "value": [
+    "euEea"
+   ],
+   "text": "our customers are in the European Union and the UK"
+  },
+  {
+   "field": "subjectLocations",
+   "value": [
+    "california"
+   ],
+   "text": "the records cover consumers in California"
+  },
+  {
+   "field": "subjectLocations",
+   "value": [
+    "otherUsStates"
+   ],
+   "text": "members live in Virginia and Connecticut"
   }
  ],
  "known_gaps": [
@@ -292,6 +313,14 @@
     "none"
    ],
    "why": "Answering 'None of these' is a legal claim about absence. We leave the question unanswered rather than draft it."
+  },
+  {
+   "field": "subjectLocations",
+   "text": "a retailer and its co-branded credit card partner plan a joint loyalty offer",
+   "expected": [
+    "california"
+   ],
+   "why": "Nothing names a place. The jurisdiction decides which legal obligations are listed, so guessing it from the kind of business would be guessing the law."
   }
  ]
 }

@@ -1,4 +1,4 @@
-import type { ChoiceField, DataType, Purpose, Regulation } from "./assessment";
+import type { ChoiceField, DataType, Purpose, Regulation, SubjectLocation } from "./assessment";
 import { findSensitiveData, type SensitiveKind } from "./sensitive-data";
 
 /**
@@ -18,7 +18,7 @@ export type MatchStrength = "strong" | "weak";
 /** The span of description text a suggestion was drawn from, so the UI can highlight it. */
 export type Evidence = { start: number; end: number; text: string };
 
-export type PrefillField = "dataTypes" | "purpose" | "regulations" | ChoiceField;
+export type PrefillField = "dataTypes" | "purpose" | "regulations" | "subjectLocations" | ChoiceField;
 
 export type Suggestion = {
   field: PrefillField;
@@ -139,6 +139,18 @@ const IDENTIFIER_PROTECTION_RULES: Rule<"notExchanged" | "cleartext" | "hashedTo
   { value: "hashedTokenized", strength: "strong", patterns: [/\b(hash\w*|tokeni[sz]\w*|pseudonymi[sz]\w*)\b/i] },
   { value: "cleartext", strength: "strong", patterns: [/\b(readable (records|values|identifiers|form|data)|in the clear|clear ?text|plain ?text|unencrypted|raw identifiers)\b/i] },
   { value: "notExchanged", strength: "strong", patterns: [/\b(not (be )?(exchanged|shared)|never leaves? (our|the)|no identifiers (are )?(shared|exchanged)|stays? in our own|only shows? aggregated)\b/i] },
+];
+
+/**
+ * Only drafted when the description actually names a place (SCRUM-33 added this question).
+ * There is deliberately no fallback: inferring that a retailer's customers are Californian,
+ * or that a clinic's are American, would be guessing the jurisdiction that decides which
+ * legal obligations get listed. That question is left for the person to answer.
+ */
+const SUBJECT_LOCATION_RULES: Rule<SubjectLocation>[] = [
+  { value: "euEea", strength: "strong", patterns: [/\b(european union|\beu\b|\beea\b|europe(an)?|united kingdom|\buk\b|gdpr|ireland|germany|france|spain|netherlands)\b/i] },
+  { value: "california", strength: "strong", patterns: [/\b(california\w*|ccpa|cpra)\b/i] },
+  { value: "otherUsStates", strength: "strong", patterns: [/\b(virginia|colorado|connecticut|texas|oregon|minnesota|indiana|kentucky|rhode island|new york|us states?|united states|u\.s\.)\b/i] },
 ];
 
 const REGULATION_RULES: Rule<Regulation>[] = [
@@ -278,6 +290,11 @@ export function suggestAnswers(source: string): Suggestion[] {
   const regulations = pickAll(text, REGULATION_RULES);
   if (regulations.values.length > 0) {
     out.push(suggestion("regulations", regulations.values, regulations.strength, regulations.evidence));
+  }
+
+  const locations = pickAll(text, SUBJECT_LOCATION_RULES);
+  if (locations.values.length > 0) {
+    out.push(suggestion("subjectLocations", locations.values, locations.strength, locations.evidence));
   }
 
   const participants = pickOne(text, PARTICIPANT_RULES);

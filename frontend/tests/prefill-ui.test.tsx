@@ -107,9 +107,12 @@ describe("what leaves the browser", () => {
     if (within(dataTypes).queryAllByRole("checkbox", { checked: true }).length === 0) {
       fireEvent.click(within(dataTypes).getByRole("checkbox", { name: /email addresses/i }));
     }
-    const regulations = screen.getByRole("group", { name: QUESTION_LABELS.regulations });
-    if (within(regulations).queryAllByRole("checkbox", { checked: true }).length === 0) {
-      fireEvent.click(within(regulations).getByRole("checkbox", { name: "Not sure" }));
+    // Questions the description gives no signal for are answered by hand, as a person would.
+    for (const label of [QUESTION_LABELS.regulations, QUESTION_LABELS.subjectLocations]) {
+      const group = screen.getByRole("group", { name: label });
+      if (within(group).queryAllByRole("checkbox", { checked: true }).length === 0) {
+        fireEvent.click(within(group).getByRole("checkbox", { name: "Not sure" }));
+      }
     }
     for (const field of CHOICE_FIELDS) {
       const group = screen.getByRole("group", { name: CHOICE_QUESTIONS[field].legend });
