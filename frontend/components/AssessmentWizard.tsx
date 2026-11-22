@@ -46,6 +46,7 @@ import { Brand, Icon, IconName } from "@/components/Icons";
 import { ConfirmPanel } from "@/components/ConfirmPanel";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AssessmentRecord, ObligationsView, ResultVerdict, ResultsLayout, ScoreBreakdown } from "@/components/AssessmentResultView";
+import { ComplianceExports } from "@/components/ComplianceExports";
 import { SafeguardSimulator } from "@/components/SafeguardSimulator";
 import { SIMULATIONS_ENDPOINT, type SimulatedPlan } from "@/lib/simulation";
 
@@ -662,6 +663,7 @@ export function AssessmentWizard({
                   {({ list, panel }) => <ResultsLayout panel={panel} main={<>
                     {list}
                     <ObligationsView input={scoredAnswers} result={result} />
+                    <ComplianceExports input={scoredAnswers} result={result} />
                     <AssessmentRecord input={scoredAnswers} result={result} />
                   </>} />}
                 </SafeguardSimulator>

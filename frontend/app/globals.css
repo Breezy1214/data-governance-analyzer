@@ -350,6 +350,13 @@ textarea::placeholder { color: var(--muted); }
 
 /* Legal obligations (SCRUM-33). "Required" is set apart from "Recommended" so the
    two can never be skim-read as the same strength of claim. */
+/* Compliance exports (SCRUM-36): one row per document, one button per format. */
+.export-row + .export-row { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.export-row > h4 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
+.export-formats { display: flex; flex-wrap: wrap; gap: 8px; }
+.export-formats button { padding: 8px 14px; font-size: 14px; }
+.export-hint { color: var(--muted); font-size: 12px; font-weight: 400; }
+
 .obligation-group { margin-top: 18px; }
 .obligation-group + .obligation-group { margin-top: 26px; }
 .obligation-group > h4 { margin: 0 0 10px; font-size: 15px; font-weight: 600; }

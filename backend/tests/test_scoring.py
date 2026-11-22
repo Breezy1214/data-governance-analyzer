@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 import pytest
 from helpers import sample_request
 from pydantic import ValidationError
@@ -174,6 +177,34 @@ def test_response_reports_current_rules_version():
     result = score_assessment(sample_request(), assessed_at=ASSESSED_AT)
     assert result.rulesVersion == RULESET_V2_0.version
     assert result.schemaVersion == "3.1"
+
+
+def test_control_mapping_covers_every_recommendation():
+    """
+    The frontend maps each recommendation to a NIST/ISO control (SCRUM-36). A
+    recommendation added here with no mapping would export as an unmapped measure,
+    so the two catalogs are held in step from the side that owns the ids.
+    """
+    root = Path(__file__).resolve().parents[2]
+    mapping = json.loads((root / "frontend" / "lib" / "control-mapping.json").read_text(encoding="utf-8"))
+    catalog = json.loads(
+        (root / "backend" / "app" / "scoring" / "mappings" / "v2.0.json").read_text(encoding="utf-8")
+    )
+
+    produced = {item["id"] for item in catalog["recommendations"]}
+    mapped = set(mapping["controls"])
+    assert produced == mapped, {"unmapped": produced - mapped, "unknown": mapped - produced}
+
+
+def test_every_mapped_control_names_a_known_framework():
+    root = Path(__file__).resolve().parents[2]
+    mapping = json.loads((root / "frontend" / "lib" / "control-mapping.json").read_text(encoding="utf-8"))
+    frameworks = set(mapping["frameworks"])
+    for recommendation, controls in mapping["controls"].items():
+        assert controls, recommendation
+        for framework, ids in controls.items():
+            assert framework in frameworks, (recommendation, framework)
+            assert ids, (recommendation, framework)
 
 
 def test_rejects_empty_data_types():

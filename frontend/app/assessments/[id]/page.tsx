@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AssessmentRecord, ObligationsView, ScoreBreakdown, riskScoreText } from "@/components/AssessmentResultView";
+import { ComplianceExports } from "@/components/ComplianceExports";
 import { LocalTime } from "@/components/LocalTime";
 import { RegisterShell } from "@/components/RegisterShell";
 import { ReviewControls } from "@/components/ReviewControls";
@@ -59,6 +60,8 @@ export default async function SavedAssessment(props: AssessmentPageProps) {
           )}
         </>}>
           <ObligationsView input={input} result={result} />
+
+          <ComplianceExports input={input} result={result} />
           <AssessmentRecord input={input} result={result} description={DESCRIPTION_NOT_SAVED}
             status={STATUS_LABELS[selected.status]} />
         </SavedAssessmentSimulation>

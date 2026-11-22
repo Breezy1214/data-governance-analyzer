@@ -1,0 +1,230 @@
+{
+ "version": "1.0",
+ "approvalStatus": "pending",
+ "checkedOn": "2026-11-22",
+ "note": "Maps each recommendation to the control it helps satisfy in the NIST Privacy Framework v1.0, the NIST AI Risk Management Framework 1.0, and ISO/IEC 42001:2023. A mapping is a signpost for a compliance team, not a claim of conformance: satisfying a control takes evidence this tool does not collect. AI RMF entries are only set where the recommendation concerns an AI system.",
+ "frameworks": {
+  "nistPf": {
+   "name": "NIST Privacy Framework v1.0",
+   "url": "https://www.nist.gov/privacy-framework"
+  },
+  "nistAiRmf": {
+   "name": "NIST AI Risk Management Framework 1.0",
+   "url": "https://www.nist.gov/itl/ai-risk-management-framework"
+  },
+  "iso42001": {
+   "name": "ISO/IEC 42001:2023",
+   "url": "https://www.iso.org/standard/81230.html"
+  }
+ },
+ "controls": {
+  "AVOID_READABLE_IDENTIFIERS": {
+   "nistPf": [
+    "PR.DS-P1",
+    "CT.DM-P1"
+   ],
+   "iso42001": [
+    "A.7.4"
+   ]
+  },
+  "TREAT_HASHES_AS_PERSONAL_DATA": {
+   "nistPf": [
+    "ID.IM-P8",
+    "CT.DM-P1"
+   ],
+   "iso42001": [
+    "A.7.2"
+   ]
+  },
+  "CONFIRM_CLEAN_ROOM_TERMS": {
+   "nistPf": [
+    "ID.BE-P1",
+    "GV.PO-P4"
+   ],
+   "iso42001": [
+    "A.10.3"
+   ]
+  },
+  "DE_IDENTIFY_SENSITIVE_RECORDS": {
+   "nistPf": [
+    "CT.DM-P1",
+    "PR.DS-P1"
+   ],
+   "iso42001": [
+    "A.7.4"
+   ]
+  },
+  "LIMIT_CUSTODY_CHANGES": {
+   "nistPf": [
+    "ID.BE-P1",
+    "CT.DM-P4"
+   ],
+   "iso42001": [
+    "A.10.3"
+   ]
+  },
+  "VERIFY_RULE_ENFORCEMENT": {
+   "nistPf": [
+    "GV.MT-P3",
+    "ID.BE-P1"
+   ],
+   "iso42001": [
+    "A.10.2"
+   ]
+  },
+  "USE_PARTNER_SPECIFIC_KEYS": {
+   "nistPf": [
+    "PR.DS-P1",
+    "CT.DM-P1"
+   ],
+   "iso42001": [
+    "A.7.4"
+   ]
+  },
+  "SET_MINIMUM_MATCH_COUNT": {
+   "nistPf": [
+    "CT.DM-P1",
+    "ID.RA-P4"
+   ],
+   "iso42001": [
+    "A.7.4"
+   ]
+  },
+  "REVIEW_COMBINATION_RISK": {
+   "nistPf": [
+    "ID.RA-P3",
+    "ID.RA-P4"
+   ],
+   "iso42001": [
+    "A.5.2"
+   ]
+  },
+  "DELETE_AFTER_EXCHANGE": {
+   "nistPf": [
+    "CT.DM-P3",
+    "PR.DS-P3"
+   ],
+   "iso42001": [
+    "A.7.6"
+   ]
+  },
+  "GATE_SECONDARY_USE": {
+   "nistPf": [
+    "CT.PO-P1",
+    "GV.PO-P1"
+   ],
+   "iso42001": [
+    "A.6.1"
+   ]
+  },
+  "SHARE_ONLY_THE_MATCH_RESULT": {
+   "nistPf": [
+    "CT.DM-P1",
+    "PR.AC-P4"
+   ],
+   "iso42001": [
+    "A.7.4"
+   ]
+  },
+  "CONFIRM_RESEARCH_BASIS": {
+   "nistPf": [
+    "GV.PO-P1",
+    "ID.BE-P1"
+   ],
+   "iso42001": [
+    "A.6.1"
+   ]
+  },
+  "LIMIT_FRAUD_CHECK_SCOPE": {
+   "nistPf": [
+    "CT.PO-P1",
+    "ID.RA-P4"
+   ],
+   "iso42001": [
+    "A.6.1"
+   ]
+  },
+  "CHECK_ADVERTISING_OPT_OUTS": {
+   "nistPf": [
+    "CT.PO-P2",
+    "CM.AW-P1"
+   ],
+   "iso42001": [
+    "A.6.2"
+   ]
+  },
+  "DOCUMENT_AI_TRAINING_DATA": {
+   "nistPf": [
+    "ID.IM-P1",
+    "GV.MT-P1"
+   ],
+   "nistAiRmf": [
+    "MAP 2.3",
+    "GOVERN 1.2",
+    "MEASURE 2.1"
+   ],
+   "iso42001": [
+    "A.6.2",
+    "A.7.3"
+   ]
+  },
+  "STANDARDIZE_IDENTIFIERS": {
+   "nistPf": [
+    "ID.IM-P1"
+   ],
+   "iso42001": [
+    "A.7.3"
+   ]
+  },
+  "PLAN_REPEATABLE_ONBOARDING": {
+   "nistPf": [
+    "GV.PO-P4",
+    "ID.BE-P1"
+   ],
+   "iso42001": [
+    "A.10.3"
+   ]
+  },
+  "RESTRICT_ACCESS": {
+   "nistPf": [
+    "PR.AC-P1",
+    "PR.AC-P4"
+   ],
+   "iso42001": [
+    "A.9.2"
+   ]
+  },
+  "MINIMIZE_FIELDS": {
+   "nistPf": [
+    "CT.DM-P1",
+    "ID.IM-P2"
+   ],
+   "iso42001": [
+    "A.7.4"
+   ]
+  },
+  "SET_LIFECYCLE_RESPONSIBILITIES": {
+   "nistPf": [
+    "CT.DM-P3",
+    "GV.PO-P2"
+   ],
+   "iso42001": [
+    "A.7.6",
+    "A.9.3"
+   ]
+  },
+  "RECORD_THE_DECISION": {
+   "nistPf": [
+    "GV.MT-P1",
+    "GV.PO-P2"
+   ],
+   "nistAiRmf": [
+    "GOVERN 1.2",
+    "GOVERN 4.1"
+   ],
+   "iso42001": [
+    "A.9.3"
+   ]
+  }
+ }
+}
