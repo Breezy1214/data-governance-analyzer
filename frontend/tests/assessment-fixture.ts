@@ -9,6 +9,7 @@ export const completeInput: AssessmentInput = {
   dataTypes: ["emails", "health"],
   purpose: "healthResearch",
   regulations: ["hipaa"],
+  subjectLocations: ["euEea"],
   participants: "onePartner",
   environmentControl: "thirdParty",
   identifierProtection: "hashedTokenized",
@@ -21,7 +22,8 @@ export const completeInput: AssessmentInput = {
   identifierConsistency: "no",
 };
 
-export const assessmentResult: AssessmentResult = {
+/** A result scored before schema 3.1, so it carries no obligations at all. */
+export const resultWithoutObligations: AssessmentResult = {
   schemaVersion: "3.0",
   rulesVersion: "2.0",
   apiVersion: "0.1.0",
@@ -84,6 +86,34 @@ export const assessmentResult: AssessmentResult = {
     "HIPAA applicability and required agreements need specialist review; this tool does not determine compliance.",
   ],
   assessedAt: "2026-09-23T15:00:00.000Z",
+};
+
+export const assessmentResult: AssessmentResult = {
+  ...resultWithoutObligations,
+  schemaVersion: "3.1",
+  obligationsVersion: "1.0",
+  obligationsCheckedOn: "2026-11-04",
+  obligationsDisclaimer:
+    "Guidance only, not legal advice. Whether an obligation applies depends on facts this tool does not collect, "
+    + "including your role, scale, and contracts. Confirm with your privacy or legal team.",
+  requiredObligations: [
+    {
+      id: "GDPR_DPIA",
+      status: "required",
+      title: "Data protection impact assessment (GDPR Article 35)",
+      summary: "A DPIA is required before processing that is likely to result in a high risk to people's rights and freedoms.",
+      whyItApplies: "Subjects are in the EU or EEA and this use case involves special-category data.",
+      deadline: "Before the processing begins.",
+      sources: [
+        {
+          publisher: "EUR-Lex",
+          title: "Regulation (EU) 2016/679 (GDPR), Article 35 - Data protection impact assessment",
+          url: "https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A32016R0679",
+        },
+      ],
+    },
+  ],
+  recommendedObligations: [],
 };
 
 /** A fetch that never settles until its request is aborted. */

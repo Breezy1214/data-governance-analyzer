@@ -18,7 +18,7 @@ export function AuthShell({ title, children }: { title: string; children: ReactN
         <ThemeToggle />
       </div>
       <h1>{title}</h1>
-      <p>Data Governance Readiness Analyzer</p></header>
+    </header>
     {children}
   </main>;
 }

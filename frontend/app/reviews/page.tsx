@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { RISK_LABELS } from "@/components/AssessmentResultView";
+import { riskScoreText } from "@/components/AssessmentResultView";
 import { LocalTime } from "@/components/LocalTime";
 import { RegisterShell } from "@/components/RegisterShell";
 import { WorkspaceControls } from "@/components/WorkspaceControls";
@@ -14,8 +14,7 @@ export default async function ReviewsPage() {
   const { session, data: [workspaces, queue] } = await signedInRead((token) =>
     Promise.all([reviewWorkspaces(token), reviewQueue(token)]));
   return (
-    <RegisterShell email={session.user.email} section="Workspace reviews" current="/reviews" title="Workspace reviews"
-      intro="Decide on your team’s submissions and choose who reviews yours.">
+    <RegisterShell email={session.user.email} section="Workspace reviews" current="/reviews" title="Workspace reviews">
       <div className="step-panel">
         <div className="card">
           <h2 className="card-title">Awaiting your decision</h2>
@@ -33,7 +32,7 @@ export default async function ReviewsPage() {
                       <small>Version {entry.version}</small>
                     </th>
                     <td data-risk={entry.level.toLowerCase()}>
-                      <span className="risk-label">{RISK_LABELS[entry.level]} · {entry.score}</span>
+                      <span className="risk-label">{riskScoreText(entry.level, entry.score)}</span>
                     </td>
                     <td>{entry.workspace}</td>
                     <td className="register-saved"><LocalTime value={entry.savedAt} /></td>

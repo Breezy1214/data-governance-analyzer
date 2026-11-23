@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AssessmentServiceError, scoringBody, type AssessmentInput, type AssessmentResult, type Recommendation } from "@/lib/assessment";
 import {
-  answerChange, outcomeFor, planSummary, pointsRemoved, requestSimulation, simulatedPlan, simulationMatches,
+  answerChange, outcomeFor, planLimit, pointsRemoved, requestSimulation, simulatedPlan, simulationMatches,
   type SimulatedPlan, type Simulation,
 } from "@/lib/simulation";
-import { RecommendationsView, ScoreRing } from "./AssessmentResultView";
+import { RecommendationsView, ResultsLayout, riskLevelText, type SafeguardParts } from "./AssessmentResultView";
 
 type Props = {
   /** The answers that produced `result`. */
@@ -15,25 +15,25 @@ type Props = {
   endpoint: string;
   /** Receives what the report should include, or null when there is nothing to simulate. */
   onPlanChange?: (plan: SimulatedPlan | null) => void;
+  /** Places the recommendations and the what-if panel; by default, a results layout with nothing else. */
+  children?: (parts: { list: React.ReactNode; panel: React.ReactNode }) => React.ReactNode;
 };
 
-type Sort = "priority" | "impact";
 const COUNT_UP_MS = 600;
 const UNAVAILABLE = "The what-if simulator is unavailable right now.";
 const RATE_LIMITED = "The what-if simulator is busy. Wait a minute, then try again.";
 
-/** Recommendations with "Apply this safeguard" switches that re-score through the backend's what-if outcomes. */
+/** Recommendations with switches that re-score through the backend's what-if outcomes, and the panel showing the result. */
 export function SafeguardSimulator(props: Props) {
   // New answers or a new result start a fresh simulation with nothing applied.
   return <Simulator key={`${scoringBody(props.input)}|${props.result.assessedAt}`} {...props} />;
 }
 
-function Simulator({ input, result, endpoint, onPlanChange }: Props) {
+function Simulator({ input, result, endpoint, onPlanChange, children = ({ list, panel }) => <ResultsLayout panel={panel} main={list} /> }: Props) {
   const [simulation, setSimulation] = useState<Simulation | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [applied, setApplied] = useState<ReadonlySet<string>>(() => new Set());
-  const [sort, setSort] = useState<Sort>("priority");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -55,12 +55,13 @@ function Simulator({ input, result, endpoint, onPlanChange }: Props) {
   }, [plan, onPlanChange]);
   const safeguards = useMemo(() => new Map(usable?.safeguards.map((item) => [item.recommendationId, item])), [usable]);
 
+  // Biggest risk reduction first; recommendations that change no scored answer keep their priority order.
   const order = useMemo(() => {
-    if (!usable || sort === "priority") return result.recommendations;
+    if (!usable) return result.recommendations;
     const rank = new Map(usable.safeguards.map((item, index) => [item.recommendationId, index]));
     const rankOf = (item: Recommendation) => rank.get(item.id) ?? Infinity;
     return result.recommendations.toSorted((a, b) => rankOf(a) - rankOf(b) || a.priority - b.priority);
-  }, [usable, sort, result.recommendations]);
+  }, [usable, result.recommendations]);
 
   const toggle = (id: string) => setApplied((current) => {
     const next = new Set(current);
@@ -76,41 +77,36 @@ function Simulator({ input, result, endpoint, onPlanChange }: Props) {
     );
     if (!simulation) return <p className="simulator-note">Preparing the what-if simulator…</p>;
     if (!matches) return <p className="simulator-note">What-if simulation uses the current scoring rules, so it isn’t available for this result.</p>;
-    return <p className="simulator-note">None of these recommendations changes a scored answer, so there is nothing to simulate.</p>;
+    return null;
   };
 
-  return (
-    <RecommendationsView
-      result={result}
-      order={order}
-      toolbar={usable ? <>
-        <SimulatorPanel simulation={usable} applied={applied}
-          onApplyPlan={() => setApplied(new Set(usable.plan.applied))} onClear={() => setApplied(new Set())} />
-        <div className="sort-control" role="group" aria-label="Sort recommendations">
-          <span>Sort by</span>
-          <button type="button" className="choice" aria-pressed={sort === "priority"} onClick={() => setSort("priority")}>Priority</button>
-          <button type="button" className="choice" aria-pressed={sort === "impact"} onClick={() => setSort("impact")}>Biggest risk reduction</button>
-        </div>
-      </> : note()}
-      safeguard={usable ? (item) => {
-        const safeguard = safeguards.get(item.id);
-        if (!safeguard) return null;
-        const points = pointsRemoved(usable, applied, item.id);
-        const change = answerChange(safeguard);
-        return (
-          <div className="safeguard-control" data-applied={applied.has(item.id) || undefined}>
-            <label className="safeguard-toggle">
-              <input type="checkbox" role="switch" checked={applied.has(item.id)} onChange={() => toggle(item.id)}
-                aria-describedby={`safeguard-${item.id}`} />
-              <span>Apply this safeguard<span className="sr-only">: {item.title}</span></span>
-            </label>
-            <b className="safeguard-points">{points ? `−${points} points` : "0 points at this score"}</b>
-            <span className="safeguard-answer" id={`safeguard-${item.id}`}>Changes the answer: {change.question} → {change.answer}</span>
-          </div>
-        );
-      } : undefined}
-    />
-  );
+  const safeguard = (item: Recommendation): SafeguardParts | null => {
+    const found = usable && safeguards.get(item.id);
+    if (!found) return null;
+    const points = pointsRemoved(usable, applied, item.id);
+    const change = answerChange(found);
+    const on = applied.has(item.id);
+    return {
+      applied: on,
+      toggle: (
+        <label className="safeguard-toggle">
+          <input type="checkbox" role="switch" checked={on} onChange={() => toggle(item.id)} />
+          <span className="sr-only">Apply this safeguard: {item.title}</span>
+        </label>
+      ),
+      points: points ? <>−{points}<span className="sr-only"> points</span></> : <>0<span className="sr-only"> points at this score</span></>,
+      change: `${change.question} → ${change.answer}`,
+    };
+  };
+  const unavailable = usable ? null : note();
+
+  return children({
+    list: <RecommendationsView recommendations={order} safeguard={usable ? safeguard : undefined} />,
+    panel: usable ? (
+      <SimulatorPanel simulation={usable} applied={applied}
+        onApplyPlan={() => setApplied(new Set(usable.plan.applied))} onClear={() => setApplied(new Set())} />
+    ) : unavailable && <div className="card simulator">{unavailable}</div>,
+  });
 }
 
 function SimulatorPanel({ simulation, applied, onApplyPlan, onClear }: {
@@ -124,54 +120,42 @@ function SimulatorPanel({ simulation, applied, onApplyPlan, onClear }: {
   const shown = useCountUp(current.score);
   const removed = assessed.score - current.score;
   const planApplied = plan.applied.length === applied.size && plan.applied.every((id) => applied.has(id));
+  const limit = planLimit(simulation);
   const panel = useRef<HTMLElement>(null);
   useStickyOffset(panel);
 
   return (
-    <section ref={panel} className="card simulator" aria-labelledby="simulator-heading">
-      <div className="simulator-head">
-        <h4 id="simulator-heading">What-if safeguard simulator</h4>
-        <span className="badge">Not saved</span>
-      </div>
-      <div className="simulator-scores">
-        <div className="simulator-assessed" data-risk={assessed.level.toLowerCase()}>
-          <span className="simulator-label">Assessed score</span>
-          <b className="risk-label">{assessed.score}/100 · {assessed.level}</b>
-          <span className="method-note">This is the record. Simulating never changes it.</span>
-        </div>
-        <div className="simulator-simulated" data-risk={current.level.toLowerCase()}>
-          <ScoreRing score={current.score} display={<span aria-hidden="true">{shown}</span>} />
-          <div>
-            <span className="simulator-label">Simulated score</span>
-            <b key={current.level} className="risk-label risk-pill level-change">
-              {current.level} RISK
-            </b>
-            <span className="simulator-delta">{applied.size ? `−${removed} points` : "No safeguards applied"}</span>
-          </div>
-        </div>
-      </div>
-      <p className="simulator-summary">{planSummary(simulation)}</p>
+    <section ref={panel} className="card simulator" aria-labelledby="simulator-heading" data-risk={current.level.toLowerCase()}>
+      <h3 className="card-title" id="simulator-heading">What-if score</h3>
+      <p className="simulator-score">
+        <b aria-hidden="true">{shown}</b>
+        <span key={current.level} className="risk-label level-change">{riskLevelText(current.level)}</span>
+      </p>
+      <p className="simulator-delta">{applied.size ? `Down ${removed} from ${assessed.score}` : "No safeguards on"}</p>
       <div className="simulator-actions">
-        {plan.applied.length > 0 && <button className="secondary" type="button" disabled={planApplied} onClick={onApplyPlan}>Apply this plan</button>}
+        {plan.applied.length > 0 && (
+          <button className="secondary" type="button" disabled={planApplied} onClick={onApplyPlan}>Apply best plan ({plan.score})</button>
+        )}
         <button className="secondary" type="button" disabled={!applied.size} onClick={onClear}>Clear</button>
       </div>
+      {limit && <p className="simulator-limit">{limit}</p>}
       <p className="sr-only" role="status">Simulated score {current.score} out of 100, {current.level.toLowerCase()} risk.</p>
     </section>
   );
 }
 
-/** Publishes the pinned panel's height, so the page scrolls focused items clear of it (see globals.css). */
+/** Publishes the pinned panel's height to its layout, so focused rows scroll clear of it (see globals.css). */
 function useStickyOffset(panel: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
     const element = panel.current;
-    if (!element || typeof ResizeObserver !== "function") return;
-    const root = document.documentElement;
+    const layout = element?.parentElement;
+    if (!element || !layout || typeof ResizeObserver !== "function") return;
     const observer = new ResizeObserver(() =>
-      root.style.setProperty("--simulator-height", `${element.getBoundingClientRect().height}px`));
+      layout.style.setProperty("--simulator-height", `${element.getBoundingClientRect().height}px`));
     observer.observe(element);
     return () => {
       observer.disconnect();
-      root.style.removeProperty("--simulator-height");
+      layout.style.removeProperty("--simulator-height");
     };
   }, [panel]);
 }
