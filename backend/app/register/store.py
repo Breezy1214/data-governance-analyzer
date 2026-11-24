@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any, Protocol
 from uuid import UUID
 
@@ -24,9 +25,12 @@ class AssessmentLocked(Exception):
 
 Row = dict[str, Any]
 REVIEW_QUEUE_LIMIT = 100
+PORTFOLIO_QUERY = Path(__file__).with_name("portfolio.sql").read_text(encoding="utf-8")
 
 
 class RegisterStore(Protocol):
+    def portfolio_versions(self, user_id: str, workspace_id: UUID) -> list[Row]: ...
+
     def save(self, user_id: str, answers: Row, result: Row, assessment_id: UUID | None) -> tuple[UUID, int]: ...
 
     def entries(self, user_id: str) -> list[Row]: ...
@@ -50,6 +54,13 @@ class RegisterStore(Protocol):
 
 
 class PostgresRegisterStore:
+    def portfolio_versions(self, user_id: str, workspace_id: UUID) -> list[Row]:
+        with self._as_user(user_id) as conn:
+            role = conn.execute("select register.review_role(%s) as role", (workspace_id,)).fetchone()
+            if role["role"] not in ("reviewer", "admin"):
+                raise AssessmentNotFound
+            return conn.execute(PORTFOLIO_QUERY, {"workspace_id": workspace_id}).fetchall()
+
     def __init__(self, conninfo: str) -> None:
         self.pool = ConnectionPool(conninfo, min_size=1, max_size=5, open=False, kwargs={"row_factory": dict_row})
 

@@ -1,0 +1,146 @@
+// @vitest-environment node
+import { PGlite } from "@electric-sql/pglite";
+import { readFileSync } from "node:fs";
+import { afterAll, beforeAll, expect, it } from "vitest";
+
+let db: PGlite;
+const owner = "00000000-0000-4000-8000-000000000001";
+const reviewer = "00000000-0000-4000-8000-000000000002";
+const outsider = "00000000-0000-4000-8000-000000000003";
+const submitter = "00000000-0000-4000-8000-000000000004";
+let workspace: string, otherWorkspace: string, assessment: string;
+const sql = readFileSync(
+  new URL("../../backend/app/register/portfolio.sql", import.meta.url),
+  "utf8",
+).replaceAll("%(workspace_id)s", "$1");
+const rows = (id = workspace) =>
+  db.query<{ id: string; version: number; owner_name: string }>(sql, [id]);
+
+async function asUser(id: string) {
+  await db.exec("reset role; set role register_api;");
+  await db.query("select set_config('app.user_id',$1,false)", [id]);
+}
+async function save(id?: string) {
+  const parent =
+    id ??
+    (
+      await db.query<{ id: string }>(
+        "insert into register.assessments default values returning id",
+      )
+    ).rows[0].id;
+  const result = {
+    score: 20,
+    level: "LOW",
+    factors: [],
+    recommendations: [],
+    schemaVersion: "3.0",
+    rulesVersion: "2.0",
+    mappingVersion: "2.0",
+    apiVersion: "0.1.0",
+  };
+  return (
+    await db.query<{ id: string; assessment_id: string }>(
+      "insert into register.assessment_versions(assessment_id,version,answers,result) select $1,coalesce(max(version),0)+1,$2,$3 from register.assessment_versions where assessment_id=$1 returning *",
+      [
+        parent,
+        JSON.stringify({ purpose: "analytics", dataTypes: [] }),
+        JSON.stringify(result),
+      ],
+    )
+  ).rows[0];
+}
+async function submit(id: string, space = workspace) {
+  await db.query(
+    "select register.transition_review($1,$2,'in_review','Ready','draft')",
+    [id, space],
+  );
+}
+
+beforeAll(async () => {
+  db = new PGlite();
+  await db.exec(`create role anon; create role authenticated; create schema auth;
+    create table auth.users(id uuid primary key, email text);
+    create function auth.jwt() returns jsonb language sql stable as $$ select current_setting('request.jwt.claims',true)::jsonb $$;
+    create function auth.uid() returns uuid language sql stable as $$ select (auth.jwt()->>'sub')::uuid $$;
+    grant usage on schema auth to authenticated, anon;
+    insert into auth.users select id, 'user-' || right(id::text, 1) || '@example.test'
+      from unnest(array['${owner}','${reviewer}','${outsider}','${submitter}']::uuid[]) id;`);
+  for (const name of [
+    "20261112183848_create_assessments.sql",
+    "20261112183910_tune_assessment_policies.sql",
+    "20261115120000_register_service.sql",
+    "20261118090000_review_workflow.sql",
+  ]) {
+    await db.exec(
+      readFileSync(
+        new URL(`../../supabase/migrations/${name}`, import.meta.url),
+        "utf8",
+      ),
+    );
+  }
+  await asUser(owner);
+  workspace = (
+    await db.query<{ id: string }>(
+      "select register.create_review_workspace('Team one') as id",
+    )
+  ).rows[0].id;
+  otherWorkspace = (
+    await db.query<{ id: string }>(
+      "select register.create_review_workspace('Team two') as id",
+    )
+  ).rows[0].id;
+  await db.query("select register.set_review_member($1,$2,'reviewer')", [
+    workspace,
+    reviewer,
+  ]);
+  await db.query("select register.set_review_member($1,$2,'submitter')", [
+    workspace,
+    submitter,
+  ]);
+  const first = await save();
+  assessment = first.assessment_id;
+  await submit(first.id);
+  const second = await save(assessment);
+  await submit(second.id);
+  await save(assessment); // A later private draft must not become the portfolio's latest version.
+  await submit((await save()).id, otherWorkspace);
+}, 30000);
+afterAll(async () => {
+  await db?.close();
+});
+
+it("returns shared history and authorized owner labels, excluding private drafts and other workspaces", async () => {
+  for (const user of [owner, reviewer]) {
+    await asUser(user);
+    const result = (await rows()).rows;
+    expect(result.map((r) => r.version)).toEqual([1, 2]);
+    expect(result.every((r) => r.owner_name === "user-1@example.test")).toBe(
+      true,
+    );
+  }
+  await asUser(reviewer);
+  expect((await rows(otherWorkspace)).rows).toEqual([]);
+});
+
+it("denies ordinary submitters, outsiders and revoked members even when they know workspace IDs", async () => {
+  await asUser(submitter);
+  await submit((await save()).id);
+  for (const user of [submitter, outsider]) {
+    await asUser(user);
+    expect((await rows()).rows).toEqual([]);
+  }
+  await asUser(owner);
+  await db.query("select register.set_review_member($1,$2,null)", [
+    workspace,
+    reviewer,
+  ]);
+  await asUser(reviewer);
+  expect((await rows()).rows).toEqual([]);
+});
+
+it("does not allow browser roles to query the private portfolio", async () => {
+  for (const role of ["anon", "authenticated"]) {
+    await db.exec(`reset role; set role ${role};`);
+    await expect(rows()).rejects.toThrow();
+  }
+});
