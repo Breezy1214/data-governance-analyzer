@@ -14,10 +14,10 @@ from app.config import Settings
 from app.logging_config import configure_logging, logger
 from app.rate_limit import ScoredClaims, SlidingWindowLimiter, require_demo_quota
 from app.register.reviews import router as review_router
-from app.register.shares import public_router as shared_router
-from app.register.shares import router as shares_router
 from app.register.routes import UNAVAILABLE, RegisterUnavailable
 from app.register.routes import router as register_router
+from app.register.shares import public_router as shared_router
+from app.register.shares import router as shares_router
 from app.register.store import PostgresRegisterStore
 from app.request_limits import RequestBodyLimitMiddleware
 from app.scoring import AssessmentRequest, AssessmentResponse
