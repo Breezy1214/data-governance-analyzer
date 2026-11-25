@@ -17,6 +17,23 @@ function describeUseCase(text = DESCRIPTION) {
   fireEvent.click(screen.getByRole("button", { name: /continue/i }));
 }
 
+/** Answers every question the drafts left open, as a person would before scoring. */
+function answerWhateverIsLeft() {
+  for (const label of [QUESTION_LABELS.dataTypes, QUESTION_LABELS.regulations, QUESTION_LABELS.subjectLocations]) {
+    const group = screen.getByRole("group", { name: label });
+    if (within(group).queryAllByRole("checkbox", { checked: true }).length === 0) {
+      const notSure = within(group).queryByRole("checkbox", { name: "Not sure" });
+      fireEvent.click(notSure ?? within(group).getAllByRole("checkbox")[0]);
+    }
+  }
+  for (const field of CHOICE_FIELDS) {
+    const group = screen.getByRole("group", { name: CHOICE_QUESTIONS[field].legend });
+    if (within(group).queryAllByRole("radio", { checked: true }).length === 0) {
+      fireEvent.click(within(group).getByRole("radio", { name: Object.values(CHOICE_QUESTIONS[field].options)[0] }));
+    }
+  }
+}
+
 function draftCard() {
   return screen.getByRole("heading", { name: /drafted from your description/i }).closest(".card") as HTMLElement;
 }
@@ -88,12 +105,66 @@ describe("drafting answers from the description", () => {
   });
 });
 
+describe("what the drafts card shows", () => {
+  it("names locations in the questionnaire's own words, not option codes", () => {
+    render(<AssessmentWizard />);
+    describeUseCase("Our customers live in the European Union and we run analytics on sign-ups.");
+
+    const card = draftCard();
+    expect(within(card).getByText("European Union or EEA")).toBeTruthy();
+    expect(within(card).queryByText(/euEea|otherUsStates/)).toBeNull();
+  });
+
+  /** The whole point of the rewrite: silence must not become a safeguard. */
+  it("cannot turn a vague description into assumed safeguards", () => {
+    render(<AssessmentWizard />);
+    describeUseCase("We are still deciding what this project will involve and who will run it.");
+
+    const card = screen.queryByRole("heading", { name: /drafted from your description/i });
+    if (card) {
+      fireEvent.click(within(card.closest(".card") as HTMLElement).getByRole("button", { name: /accept all/i }));
+    }
+
+    for (const field of ["combined", "secondaryUse"] as const) {
+      const group = screen.getByRole("group", { name: CHOICE_QUESTIONS[field].legend });
+      expect(within(group).queryAllByRole("radio", { checked: true })).toHaveLength(0);
+    }
+    for (const field of ["retainedArtifacts", "smallResults"] as const) {
+      const group = screen.getByRole("group", { name: CHOICE_QUESTIONS[field].legend });
+      // Either unanswered, or "Not sure" — never a low-risk answer nobody wrote down.
+      const no = within(group).getByRole("radio", { name: "No" }) as HTMLInputElement;
+      expect(no.checked).toBe(false);
+    }
+  });
+});
+
 describe("what leaves the browser", () => {
   it("makes no network request while drafting", () => {
     const fetchMock = stubAssessmentApi();
     render(<AssessmentWizard />);
     describeUseCase();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("sends the answer a person typed, never the draft they left unresolved", async () => {
+    const fetchMock = stubAssessmentApi();
+    render(<AssessmentWizard />);
+    describeUseCase();
+
+    // Leave the purpose draft ("AI model training") unresolved and answer it by hand.
+    const purposeRow = within(draftCard()).getByText(QUESTION_LABELS.purpose).closest("li") as HTMLElement;
+    fireEvent.click(within(purposeRow).getByRole("button", { name: /answer it/i }));
+    fireEvent.change(screen.getByLabelText(QUESTION_LABELS.purpose, { exact: false }), { target: { value: "analytics" } });
+
+    fireEvent.click(within(draftCard()).getByRole("button", { name: /accept all/i }));
+    answerWhateverIsLeft();
+
+    fireEvent.click(screen.getByRole("button", { name: /assess risk/i }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+
+    const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
+    expect(body.purpose).toBe("analytics");
+    expect(body.purpose).not.toBe("ai");
   });
 
   it("never sends the description or an unconfirmed draft to the scoring API", async () => {

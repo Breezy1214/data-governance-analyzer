@@ -6,6 +6,7 @@ import {
   PURPOSE_LABELS,
   QUESTION_LABELS,
   REGULATION_LABELS,
+  SUBJECT_LOCATION_LABELS,
   type ChoiceField,
   type Purpose,
 } from "@/lib/assessment";
@@ -20,9 +21,11 @@ import type { Evidence, PrefillField, Suggestion } from "@/lib/prefill";
  * ever in the answers to begin with.
  */
 
+/** Every multi-answer question needs an entry, or its draft renders as raw option codes. */
 const MULTI_LABELS: Record<string, Record<string, string>> = {
   dataTypes: DATA_TYPE_LABELS,
   regulations: REGULATION_LABELS,
+  subjectLocations: SUBJECT_LOCATION_LABELS,
 };
 
 export function questionLabel(field: PrefillField): string {

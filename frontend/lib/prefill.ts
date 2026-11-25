@@ -40,11 +40,37 @@ type Rule<V extends string> = {
   patterns: RegExp[];
 };
 
+/**
+ * Words that reverse the clause they sit in. Without this, "nothing is retained"
+ * matches the retention rule and drafts "yes" — the opposite of what it says, and
+ * labelled as stated outright.
+ */
+const NEGATION = /\b(no|not|never|nothing|none|without|cannot|can't|won't|wont|don't|dont|doesn't|doesnt|isn't|isnt|aren't|arent|neither|nor)\b/i;
+
+/**
+ * A clause ends at punctuation or a conjunction, so a negation in one clause cannot
+ * reach into the next: "we do not use a vendor, and we will retain copies" retains.
+ */
+const CLAUSE_BREAK = /[.!?;:,]|\b(and|but|however|although|though|while|whereas)\b/gi;
+
+/** Whether the words governing this match negate it. */
+function isNegated(text: string, start: number): boolean {
+  const window = text.slice(Math.max(0, start - 80), start);
+  CLAUSE_BREAK.lastIndex = 0;
+  let clauseStart = 0;
+  for (let hit = CLAUSE_BREAK.exec(window); hit; hit = CLAUSE_BREAK.exec(window)) {
+    clauseStart = hit.index + hit[0].length;
+  }
+  return NEGATION.test(window.slice(clauseStart));
+}
+
 function firstMatch(text: string, patterns: RegExp[]): Evidence | null {
   for (const pattern of patterns) {
     // Rules are authored without /g so lastIndex cannot leak between calls.
     const found = pattern.exec(text);
-    if (found) {
+    // A negated match is not weaker evidence, it is evidence of the opposite, so it is
+    // dropped rather than downgraded. Another rule may still match the same sentence.
+    if (found && !isNegated(text, found.index)) {
       return { start: found.index, end: found.index + found[0].length, text: found[0] };
     }
   }
@@ -142,16 +168,66 @@ const IDENTIFIER_PROTECTION_RULES: Rule<"notExchanged" | "cleartext" | "hashedTo
 ];
 
 /**
- * Only drafted when the description actually names a place (SCRUM-33 added this question).
- * There is deliberately no fallback: inferring that a retailer's customers are Californian,
- * or that a clinic's are American, would be guessing the jurisdiction that decides which
- * legal obligations get listed. That question is left for the person to answer.
+ * Where the people in the data live. Three things make this narrower than it looks:
+ *
+ * 1. The UK is its own answer, not part of the EU/EEA. Lumping them together would hand
+ *    the obligations catalog a jurisdiction the user never chose.
+ * 2. A place only counts when the sentence is about residence. "Our vendor is based in
+ *    California" says where a company sits, not where its customers live, and the two are
+ *    routinely different.
+ * 3. Naming a regulation is not naming a place. "We must comply with GDPR" is a belief
+ *    about the law; this question asks a fact about people, and the obligations catalog
+ *    turns the answer back into law. Reading one from the other closes that loop.
+ *
+ * There is no fallback. An unnamed jurisdiction stays unanswered.
  */
+const RESIDENCE = /\b(live|lives|living|reside|resides|residing|residents?|based|located|customers?|consumers?|users?|members?|patients?|employees?|people|subjects?|individuals?|population)\b/i;
+
+/** The sentence around a match, used to ask what the place is being said about. */
+function sentenceAround(text: string, start: number): string {
+  const from = Math.max(0, text.lastIndexOf(".", start) + 1);
+  const dot = text.indexOf(".", start);
+  return text.slice(from, dot === -1 ? text.length : dot);
+}
+
+/**
+ * True when the place at `start` is where a third party sits rather than where people
+ * live: "our vendor is based in California", "the partner is a German company".
+ */
+function describesAnOrganisation(text: string, start: number): boolean {
+  const before = text.slice(Math.max(0, start - 60), start);
+  const clause = before.split(/[.;,]/).at(-1) ?? before;
+  return /\b(vendor|partner|supplier|processor|provider|company|firm|agency|platform|office|headquarters|servers?|data ?cent(er|re)s?)\b/i.test(clause)
+    && !/\b(customers?|consumers?|users?|members?|patients?|employees?|people|subjects?)\b/i.test(clause);
+}
+
 const SUBJECT_LOCATION_RULES: Rule<SubjectLocation>[] = [
-  { value: "euEea", strength: "strong", patterns: [/\b(european union|\beu\b|\beea\b|europe(an)?|united kingdom|\buk\b|gdpr|ireland|germany|france|spain|netherlands)\b/i] },
-  { value: "california", strength: "strong", patterns: [/\b(california\w*|ccpa|cpra)\b/i] },
-  { value: "otherUsStates", strength: "strong", patterns: [/\b(virginia|colorado|connecticut|texas|oregon|minnesota|indiana|kentucky|rhode island|new york|us states?|united states|u\.s\.)\b/i] },
+  // Checked before euEea so "the United Kingdom" is never swallowed by a Europe pattern.
+  { value: "uk", strength: "strong", patterns: [/\b(united kingdom|\buk\b|britain|british|england|scotland|wales|northern ireland)\b/i] },
+  { value: "euEea", strength: "strong", patterns: [/\b(european union|\beu\b|\beea\b|european economic area|ireland|germany|german|france|french|spain|spanish|netherlands|dutch|italy|italian|poland|sweden|denmark|belgium|austria|portugal|finland)\b/i] },
+  { value: "california", strength: "strong", patterns: [/\bcalifornia\w*\b/i] },
+  { value: "otherUsStates", strength: "strong", patterns: [/\b(virginia|colorado|connecticut|texas|oregon|minnesota|indiana|kentucky|rhode island|new york|us states?|united states|u\.s\.a?\.?)\b/i] },
+  { value: "other", strength: "strong", patterns: [/\b(canada|canadian|australia|brazil|japan|india|singapore|south africa|mexico|switzerland|norway)\b/i] },
 ];
+
+/** Locations, keeping only the places the text says people actually live in. */
+function suggestSubjectLocations(text: string): Suggestion | null {
+  const values: SubjectLocation[] = [];
+  const evidence: Evidence[] = [];
+
+  for (const rule of SUBJECT_LOCATION_RULES) {
+    const found = firstMatch(text, rule.patterns);
+    if (!found || values.includes(rule.value)) continue;
+    if (describesAnOrganisation(text, found.start)) continue;
+    // The sentence has to be about people somewhere, not just mention a country.
+    if (!RESIDENCE.test(sentenceAround(text, found.start))) continue;
+    values.push(rule.value);
+    evidence.push(found);
+  }
+
+  if (values.length === 0) return null;
+  return suggestion("subjectLocations", values, "strong", evidence);
+}
 
 const REGULATION_RULES: Rule<Regulation>[] = [
   { value: "hipaa", strength: "strong", patterns: [/\b(hipaa|protected health information|\bphi\b|patient|clinic\w*|medical records?)\b/i] },
@@ -202,20 +278,22 @@ const CONSISTENCY_RULES: Rule<YesNoUnsure>[] = [
 // ---------------------------------------------------------------------------
 
 /**
- * Questions the text usually leaves unsaid. When no rule matches, the quieter answer is
- * offered as a weak draft rather than nothing at all: a description that never mentions
- * retention almost never means "yes, copies are kept". These are the suggestions most
- * worth a user's eye, which is why they are never "strong".
+ * Questions with a "Not sure" option. When nothing in the text answers one of these,
+ * "Not sure" is offered: it is an honest reading of silence and the person still has to
+ * accept it. Questions with only yes and no get no draft at all, because there is no way
+ * to say "unknown" in their answers and guessing one would invent a safeguard.
+ *
+ * This replaces an earlier set of quiet defaults that answered "no" to retention, reuse,
+ * combination and small results whenever the description said nothing. A vague use case
+ * came out looking low risk, and Accept all copied those guesses into the scored answers.
  */
-const QUIET_DEFAULTS: Partial<Record<PrefillField, string>> = {
-  custodyChange: "no",
-  reusableKeys: "no",
-  retainedArtifacts: "no",
-  smallResults: "no",
-  combined: "no",
-  secondaryUse: "no",
-  identifierConsistency: "yes",
-};
+const UNSURE_WHEN_UNSTATED: PrefillField[] = [
+  "custodyChange",
+  "reusableKeys",
+  "retainedArtifacts",
+  "smallResults",
+  "identifierConsistency",
+];
 
 function suggestion(field: PrefillField, value: string | string[], strength: MatchStrength, evidence: Evidence[]): Suggestion {
   return { field, value, strength, evidence };
@@ -292,10 +370,8 @@ export function suggestAnswers(source: string): Suggestion[] {
     out.push(suggestion("regulations", regulations.values, regulations.strength, regulations.evidence));
   }
 
-  const locations = pickAll(text, SUBJECT_LOCATION_RULES);
-  if (locations.values.length > 0) {
-    out.push(suggestion("subjectLocations", locations.values, locations.strength, locations.evidence));
-  }
+  const locations = suggestSubjectLocations(text);
+  if (locations) out.push(locations);
 
   const participants = pickOne(text, PARTICIPANT_RULES);
   if (participants) out.push(suggestion("participants", participants.value, participants.strength, [participants.evidence]));
@@ -322,11 +398,11 @@ export function suggestAnswers(source: string): Suggestion[] {
 
   applyCrossFieldRules(out, text);
 
-  // Anything still unanswered falls back to the quiet default, with no evidence span
-  // because it was inferred from what the description does not say.
-  for (const [field, value] of Object.entries(QUIET_DEFAULTS)) {
+  // Silence is reported as "Not sure" where the question allows it, and left blank where
+  // it does not. No evidence span, because it was drawn from what the text does not say.
+  for (const field of UNSURE_WHEN_UNSTATED) {
     if (!out.some((item) => item.field === field)) {
-      out.push(suggestion(field as PrefillField, value, "weak", []));
+      out.push(suggestion(field, "notSure", "weak", []));
     }
   }
 

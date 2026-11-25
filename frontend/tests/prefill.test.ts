@@ -42,11 +42,42 @@ describe("the pre-fill corpus", () => {
   );
 });
 
+/**
+ * Coverage is now lower than it was, and deliberately so. An earlier version answered
+ * "no" to retention, reuse, combination and small results whenever the description said
+ * nothing, which scored well against these scenarios because their intended answers are
+ * mostly "no" — but it was guessing, and Accept all copied the guesses into the scored
+ * answers. What is asserted here instead is the property that matters: a draft offered
+ * as "stated" is never wrong.
+ */
 describe("drafting a whole scenario", () => {
-  it.each(scenarios.map((s) => [s.id, s] as const))("%s drafts at least 10 answers correctly", (_id, scenario) => {
-    const drafts = new Map(suggestAnswers(scenario.input.description).map((d) => [d.field, d]));
-    const hits = FIELDS.filter((field) => matches(scenario.input[field], drafts.get(field)?.value));
-    expect(hits.length).toBeGreaterThanOrEqual(10);
+  const drafted = (scenario: (typeof scenarios)[number]) =>
+    new Map(suggestAnswers(scenario.input.description).map((d) => [d.field, d]));
+
+  /** Omitting an answer is incompleteness; contradicting one is an error. Only the second fails. */
+  const contradicts = (want: unknown, got: unknown) => {
+    if (got === undefined) return false;
+    if (Array.isArray(want)) return !Array.isArray(got) || !got.every((v) => want.includes(v));
+    return got !== want;
+  };
+
+  it.each(scenarios.map((s) => [s.id, s] as const))(
+    "%s never states an answer that contradicts the intended one",
+    (_id, scenario) => {
+      const drafts = drafted(scenario);
+      const wrong = FIELDS.filter((field) => {
+        const draft = drafts.get(field);
+        return draft?.strength === "strong" && contradicts(scenario.input[field], draft.value);
+      });
+      expect(wrong).toEqual([]);
+    },
+  );
+
+  it.each(scenarios.map((s) => [s.id, s] as const))("%s drafts the answers it can read", (_id, scenario) => {
+    const drafts = drafted(scenario);
+    const right = FIELDS.filter((field) => matches(scenario.input[field], drafts.get(field)?.value));
+    // Lower than the ticket's "10 of 13", which that earlier guessing met. See the note above.
+    expect(right.length).toBeGreaterThanOrEqual(7);
   });
 
   it("never drafts an answer the questionnaire does not offer", () => {
@@ -70,14 +101,94 @@ describe("evidence", () => {
     expect(span.text.toLowerCase()).toContain("readable records");
   });
 
-  it("marks an answer inferred from silence as weak, with no span to point at", () => {
-    const draft = draftFor("A simple internal count of sign-ups.", "combined");
+  it("reports silence as Not sure, weak and with no span to point at", () => {
+    const draft = draftFor("A simple internal count of sign-ups.", "retainedArtifacts");
+    expect(draft?.value).toBe("notSure");
     expect(draft?.strength).toBe("weak");
     expect(draft?.evidence).toEqual([]);
   });
 
+  /** combined and secondaryUse offer only yes and no, so silence leaves them blank. */
+  it("leaves a yes/no question unanswered rather than assuming the safe answer", () => {
+    for (const field of ["combined", "secondaryUse"]) {
+      expect(draftFor("A simple internal count of sign-ups.", field)).toBeUndefined();
+    }
+  });
+
   it("reports wording that states the answer outright as strong", () => {
     expect(draftFor(text, "retainedArtifacts")?.strength).toBe("strong");
+  });
+});
+
+/**
+ * Every case ogunmefun reported on PR #27. Each one drafted a confidently wrong answer.
+ */
+describe("wording that reverses the meaning", () => {
+  it("does not read 'nothing is retained' as retention", () => {
+    expect(draftFor("Nothing is retained after the project.", "retainedArtifacts")?.value).toBe("no");
+  });
+
+  it("does not read 'we do not train an AI model' as AI training", () => {
+    expect(draftFor("We do not train an AI model.", "purpose")).toBeUndefined();
+  });
+
+  it("does not read 'we will not combine it' as combination", () => {
+    expect(draftFor("We will not combine it with other datasets.", "combined")).toBeUndefined();
+  });
+
+  /** A negation governs its own clause only, or every later statement would be inverted. */
+  it("lets a later clause state the opposite of an earlier negation", () => {
+    const draft = draftFor("We do not use a vendor, and we will retain copies.", "retainedArtifacts");
+    expect(draft?.value).toBe("yes");
+    expect(draft?.strength).toBe("strong");
+  });
+
+  it("still reads plain positive wording", () => {
+    expect(draftFor("The vendor keeps copies after the project ends.", "retainedArtifacts")?.value).toBe("yes");
+    expect(draftFor("We want to train an AI model to predict churn.", "purpose")?.value).toBe("ai");
+  });
+});
+
+describe("where the people live, specifically", () => {
+  it("keeps the UK apart from the EU/EEA", () => {
+    expect(draftFor("All participants live in the United Kingdom.", "subjectLocations")?.value).toEqual(["uk"]);
+  });
+
+  it("reads where the customers live, not where the vendor sits", () => {
+    const draft = draftFor("Our vendor is based in California; all customers live in Canada.", "subjectLocations");
+    expect(draft?.value).toEqual(["other"]);
+    expect(draft?.value).not.toContain("california");
+  });
+
+  /** The obligations catalog turns a location back into law; reading one from the other closes the loop. */
+  it("does not turn a named regulation into a location", () => {
+    for (const text of ["We must comply with GDPR.", "This falls under CCPA.", "HIPAA applies to us."]) {
+      expect(draftFor(text, "subjectLocations")).toBeUndefined();
+    }
+  });
+
+  it("still reads a plainly stated residence", () => {
+    expect(draftFor("Our customers live in the European Union.", "subjectLocations")?.value).toEqual(["euEea"]);
+  });
+});
+
+describe("a description that says almost nothing", () => {
+  const VAGUE = "We are still deciding what this project will involve and who will run it.";
+
+  it("never drafts a safeguard it cannot read", () => {
+    for (const draft of suggestAnswers(VAGUE)) {
+      expect(draft.strength).toBe("weak");
+      expect(draft.evidence).toEqual([]);
+      // "Not sure" is the only answer silence may produce.
+      expect(draft.value).toBe("notSure");
+    }
+  });
+
+  it("leaves the yes/no-only questions for the person to answer", () => {
+    const fields = suggestAnswers(VAGUE).map((d) => d.field);
+    expect(fields).not.toContain("combined");
+    expect(fields).not.toContain("secondaryUse");
+    expect(fields).not.toContain("purpose");
   });
 });
 
@@ -90,7 +201,7 @@ describe("precision traps", () => {
   it("does not read a reused match key as reusing the data itself", () => {
     const text = "the same match key would be reused for future campaigns";
     expect(draftFor(text, "reusableKeys")?.value).toBe("yes");
-    expect(draftFor(text, "secondaryUse")?.value).toBe("no");
+    expect(draftFor(text, "secondaryUse")).toBeUndefined();
   });
 
   it("treats a clean room as no change of custody", () => {
