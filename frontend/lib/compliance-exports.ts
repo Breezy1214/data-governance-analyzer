@@ -17,6 +17,7 @@ import {
   type ReportModel,
   type ReportSection,
 } from "./report";
+import type { ReviewEvent } from "./review";
 import { redactSensitiveData } from "./sensitive-data";
 import controlCatalog from "./control-mapping.json";
 
@@ -45,6 +46,7 @@ export const CPPA_NOT_FILED =
 type FrameworkKey = "nistPf" | "nistAiRmf" | "iso42001";
 type ControlCatalog = {
   version: string;
+  approvalStatus: "pending" | "approved";
   checkedOn: string;
   frameworks: Record<FrameworkKey, { name: string; url: string }>;
   controls: Record<string, Partial<Record<FrameworkKey, string[]>>>;
@@ -53,6 +55,17 @@ type ControlCatalog = {
 const CONTROLS = controlCatalog as ControlCatalog;
 
 export const CONTROL_MAPPING_VERSION = CONTROLS.version;
+export const CONTROL_MAPPING_APPROVAL = CONTROLS.approvalStatus;
+export const CONTROL_MAPPING_CHECKED_ON = CONTROLS.checkedOn;
+
+/**
+ * Said beside the mappings in every export. An exported file outlives the screen it was
+ * made on: whoever opens it has no other way to learn the mappings are still unapproved.
+ */
+export const CONTROL_MAPPING_NOTICE = CONTROLS.approvalStatus === "approved"
+  ? `Control mappings from catalog v${CONTROLS.version}, approved; checked ${formatCheckedOn(CONTROLS.checkedOn)}.`
+  : `Control mappings from catalog v${CONTROLS.version} are PENDING REVIEW and have not been approved. `
+    + `Checked ${formatCheckedOn(CONTROLS.checkedOn)}. Confirm each mapping before relying on it.`;
 
 /** The controls a recommendation helps satisfy, as "Framework: ID, ID" lines. */
 export function controlsFor(recommendationId: string): string[] {
@@ -94,12 +107,54 @@ function measures(result: AssessmentResult): string[] {
   });
 }
 
+/**
+ * The approval already recorded in the register. It is a record of who signed off inside
+ * this tool, kept apart from the DPO advice and the legal attestation, which stay blank:
+ * an internal approval is not the consultation Article 35(2) asks for, and presenting it
+ * as one would be the most dangerous thing these documents could do.
+ */
+function reviewRecordSection(signOff: ReviewEvent | undefined): ReportSection[] {
+  if (!signOff) {
+    return [{
+      heading: "Assessment review record",
+      kind: "pairs",
+      pairs: [{
+        label: "Status",
+        value: "Not approved in the register at the time of export. This document records no internal sign-off.",
+      }],
+    }];
+  }
+  const recorded = signOff.actor_id
+    ? [
+      { label: "Approved by", value: signOff.actor_name },
+      { label: "Reviewer account ID", value: signOff.actor_id },
+      { label: "Approved at", value: formatAssessedAt(signOff.occurred_at) },
+      { label: "Assessment version", value: `${signOff.assessment_id} / ${signOff.version}` },
+      { label: "Decision comment", value: redactSensitiveData(signOff.comment).trim() },
+      { label: "Rubric and catalog", value: `${signOff.rules_version} / ${signOff.mapping_version}` },
+    ]
+    : [{ label: "Approved by", value: "Not on record. This version was approved before sign-off records were kept." }];
+  return [{
+    heading: "Assessment review record",
+    kind: "pairs",
+    pairs: [
+      {
+        label: "What this is",
+        value: "An internal approval recorded in this tool. It is not a data protection officer's "
+          + "advice, a supervisory authority consultation, or a legal attestation.",
+      },
+      ...recorded,
+    ],
+  }];
+}
+
 function sharedMeta(result: AssessmentResult): { label: string; value: string }[] {
   return [
     { label: "Assessed", value: formatAssessedAt(result.assessedAt) },
     { label: "Scoring rules version", value: result.rulesVersion },
     { label: "Recommendation catalog version", value: result.mappingVersion },
     { label: "Control mapping version", value: CONTROL_MAPPING_VERSION },
+    { label: "Control mapping status", value: CONTROL_MAPPING_APPROVAL === "approved" ? "Approved" : "Pending review" },
     ...(result.obligationsVersion
       ? [{ label: "Obligations catalog version", value: result.obligationsVersion }]
       : []),
@@ -114,7 +169,7 @@ function sharedMeta(result: AssessmentResult): { label: string; value: string }[
  * The headings name the sub-paragraphs so a reviewer can check the record against the
  * Article without translating our wording into theirs.
  */
-export function buildDpiaModel(input: AssessmentInput, result: AssessmentResult): ReportModel {
+export function buildDpiaModel(input: AssessmentInput, result: AssessmentResult, signOff?: ReviewEvent): ReportModel {
   const required = result.requiredObligations ?? [];
   const recommended = result.recommendedObligations ?? [];
 
@@ -171,6 +226,7 @@ export function buildDpiaModel(input: AssessmentInput, result: AssessmentResult)
       ordered: true,
       items: measures(result),
     },
+    { heading: "Control mapping status", kind: "paragraph", body: CONTROL_MAPPING_NOTICE },
   ];
 
   if (result.limitations.length > 0) {
@@ -186,6 +242,7 @@ export function buildDpiaModel(input: AssessmentInput, result: AssessmentResult)
   }
 
   sections.push(
+    ...reviewRecordSection(signOff),
     {
       heading: "Consultation and sign-off",
       kind: "pairs",
@@ -210,7 +267,7 @@ export function buildDpiaModel(input: AssessmentInput, result: AssessmentResult)
 }
 
 /** The CPPA risk-assessment summary: purpose, processing, risks, safeguards, decision. */
-export function buildCppaModel(input: AssessmentInput, result: AssessmentResult): ReportModel {
+export function buildCppaModel(input: AssessmentInput, result: AssessmentResult, signOff?: ReviewEvent): ReportModel {
   const cppa = (result.requiredObligations ?? []).find((item) => item.id === "CPPA_RISK_ASSESSMENT");
 
   const sections: ReportSection[] = [
@@ -240,6 +297,7 @@ export function buildCppaModel(input: AssessmentInput, result: AssessmentResult)
       ordered: true,
       items: measures(result),
     },
+    { heading: "Control mapping status", kind: "paragraph", body: CONTROL_MAPPING_NOTICE },
     {
       heading: "Benefits and the business's determination",
       kind: "pairs",
@@ -251,6 +309,7 @@ export function buildCppaModel(input: AssessmentInput, result: AssessmentResult)
         { label: "Decision", value: "" },
       ],
     },
+    ...reviewRecordSection(signOff),
     {
       heading: "Attestation",
       kind: "pairs",
@@ -284,6 +343,8 @@ export type JsonExport = {
     mappingVersion: string;
     obligationsVersion?: string;
     controlMappingVersion: string;
+    controlMappingApprovalStatus: "pending" | "approved";
+    controlMappingCheckedOn: string;
     assessedAt: string;
     score: number;
     level: string;
@@ -299,6 +360,14 @@ export type JsonExport = {
     controls: Partial<Record<FrameworkKey, string[]>>;
   }[];
   obligations: { status: "required" | "recommended"; id: string; title: string; deadline: string; sources: string[] }[];
+  /** The internal approval recorded in the register, if any. Never a legal sign-off. */
+  reviewRecord: {
+    approved: boolean;
+    approvedBy?: string;
+    approvedAt?: string;
+    comment?: string;
+    note: string;
+  };
   limitations: string[];
   disclaimer: string;
 };
@@ -309,7 +378,12 @@ export const JSON_EXPORT_VERSION = "1.0";
  * The description is deliberately absent: it never leaves the browser, and a file a
  * person may email or upload to a GRC tool is exactly where it must not reappear.
  */
-export function buildJsonExport(input: AssessmentInput, result: AssessmentResult, now = new Date()): JsonExport {
+export function buildJsonExport(
+  input: AssessmentInput,
+  result: AssessmentResult,
+  now = new Date(),
+  signOff?: ReviewEvent,
+): JsonExport {
   const answers: Record<string, string | string[]> = {
     dataTypes: input.dataTypes,
     purpose: input.purpose,
@@ -332,6 +406,8 @@ export function buildJsonExport(input: AssessmentInput, result: AssessmentResult
       mappingVersion: result.mappingVersion,
       ...(result.obligationsVersion ? { obligationsVersion: result.obligationsVersion } : {}),
       controlMappingVersion: CONTROL_MAPPING_VERSION,
+      controlMappingApprovalStatus: CONTROL_MAPPING_APPROVAL,
+      controlMappingCheckedOn: CONTROL_MAPPING_CHECKED_ON,
       assessedAt: result.assessedAt,
       score: result.score,
       level: result.level,
@@ -347,6 +423,13 @@ export function buildJsonExport(input: AssessmentInput, result: AssessmentResult
       controls: CONTROLS.controls[item.id] ?? {},
     })),
     obligations,
+    reviewRecord: {
+      approved: Boolean(signOff),
+      ...(signOff?.actor_name ? { approvedBy: signOff.actor_name } : {}),
+      ...(signOff?.occurred_at ? { approvedAt: signOff.occurred_at } : {}),
+      ...(signOff?.comment ? { comment: redactSensitiveData(signOff.comment).trim() } : {}),
+      note: "An internal approval recorded in this tool, not a legal sign-off, DPO advice or attestation.",
+    },
     limitations: result.limitations,
     disclaimer: DISCLAIMER,
   };
@@ -380,7 +463,7 @@ export const EXPORT_LABELS: Record<ExportKind, string> = {
   cppa: "California risk assessment (CPPA)",
 };
 
-const BUILDERS: Record<ExportKind, (input: AssessmentInput, result: AssessmentResult) => ReportModel> = {
+const BUILDERS: Record<ExportKind, (input: AssessmentInput, result: AssessmentResult, signOff?: ReviewEvent) => ReportModel> = {
   dpia: buildDpiaModel,
   cppa: buildCppaModel,
 };
@@ -412,17 +495,18 @@ export async function downloadComplianceExport(
   input: AssessmentInput,
   result: AssessmentResult,
   signal?: AbortSignal,
+  signOff?: ReviewEvent,
 ): Promise<void> {
   if (signal?.aborted) return;
   const name = FILENAMES[kind];
 
   if (format === "json") {
-    const json = JSON.stringify(buildJsonExport(input, result), null, 2);
+    const json = JSON.stringify(buildJsonExport(input, result, new Date(), signOff), null, 2);
     if (!signal?.aborted) save(json, "application/json", `${name}.json`);
     return;
   }
 
-  const model = BUILDERS[kind](input, result);
+  const model = BUILDERS[kind](input, result, signOff);
 
   if (format === "docx") {
     const { renderReportDocx, DOCX_MEDIA_TYPE } = await import("./docx-report");

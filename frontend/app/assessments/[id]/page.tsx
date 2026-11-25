@@ -61,7 +61,7 @@ export default async function SavedAssessment(props: AssessmentPageProps) {
         </>}>
           <ObligationsView input={input} result={result} />
 
-          <ComplianceExports input={input} result={result} />
+          <ComplianceExports input={input} result={result} signOff={approvalSignOff(selected.status, context.events)} />
           <AssessmentRecord input={input} result={result} description={DESCRIPTION_NOT_SAVED}
             status={STATUS_LABELS[selected.status]} />
         </SavedAssessmentSimulation>
