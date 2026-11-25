@@ -27,6 +27,38 @@ REVIEW_QUEUE_LIMIT = 100
 
 
 class RegisterStore(Protocol):
+    def create_share_link(self, user_id: str, version_id: UUID, token_hash: bytes, days: int) -> Row: ...
+
+    def revoke_share_link(self, user_id: str, link_id: UUID) -> bool: ...
+
+    def share_links_for(self, user_id: str, version_id: UUID) -> list[Row]: ...
+
+    def read_shared(self, token_hash: bytes) -> Row | None: ...
+
+    def create_share_link(self, user_id: str, version_id: UUID, token_hash: bytes, days: int) -> Row:
+        with self._as_user(user_id) as conn:
+            return conn.execute(
+                "select * from register.create_share_link(%s, %s, %s)", (version_id, token_hash, days)
+            ).fetchone()
+
+    def revoke_share_link(self, user_id: str, link_id: UUID) -> bool:
+        with self._as_user(user_id) as conn:
+            return conn.execute("select register.revoke_share_link(%s) as ok", (link_id,)).fetchone()["ok"]
+
+    def share_links_for(self, user_id: str, version_id: UUID) -> list[Row]:
+        with self._as_user(user_id) as conn:
+            return conn.execute("select * from register.share_links_for(%s)", (version_id,)).fetchall()
+
+    def read_shared(self, token_hash: bytes) -> Row | None:
+        """
+        Runs with no user identity set: a share link is read by someone who is not signed
+        in, and the definer function enforces expiry and revocation itself.
+        """
+        with self.pool.connection() as conn, conn.transaction():
+            return conn.execute(
+                "select * from register.read_shared_assessment(%s)", (token_hash,)
+            ).fetchone()
+
     def save(self, user_id: str, answers: Row, result: Row, assessment_id: UUID | None) -> tuple[UUID, int]: ...
 
     def entries(self, user_id: str) -> list[Row]: ...

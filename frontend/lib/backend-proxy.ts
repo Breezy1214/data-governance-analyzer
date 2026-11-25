@@ -44,6 +44,21 @@ export async function readFromBackend(path: string, accessToken: string): Promis
 }
 
 /**
+ * Reads a public endpoint with no credentials. Only the shared-assessment route is
+ * served this way, and the token in the path is the only thing authorising the read —
+ * so nothing here may add a session, and a 404 is returned as null for the page to
+ * render as "link no longer works" rather than as a server error.
+ */
+export async function readPublicFromBackend(path: string): Promise<unknown> {
+  const response = await fetch(backendUrl(path), {
+    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (response.status === 404 || response.status === 410) return null;
+  if (!response.ok) throw new Error(`Shared assessment request failed with ${response.status}`);
+  return response.json();
+}
+
+/**
  * Identifies a demo visitor to the backend's rate limiter. The backend only trusts X-Demo-Client alongside the
  * shared DEMO_PROXY_SECRET, so a direct caller can't pick its own key; without the secret nothing is sent.
  */

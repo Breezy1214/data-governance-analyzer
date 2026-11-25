@@ -38,9 +38,22 @@ password's SHA-1 hash leave the server.
 | `subjectLocations` | Looks up the legal obligations listed with the result ([Legal obligations](legal-obligations-v1.0.md)). Not scored. | Yes | Draft; register |
 | `identifierConsistency` | `IDENTIFIERS_INCONSISTENT` signal and data-preparation guidance. Not scored. | Yes | Draft; register |
 | `schemaVersion` | API contract versioning | Yes | Register |
+| share link token | Authorises an anonymous read of one saved version. **Only its SHA-256 digest is stored**; the token itself is never persisted. | No | Digest only, in `register.share_links` |
 
 The API schema does not accept `description`; it remains exclusively in the browser for the on-screen record and local PDF report.
 The register enforces the same rule: a database check rejects any saved answers containing a `description` key.
+
+### Share links
+
+A saved assessment can be shared with someone who has no account (SCRUM-36). The link's URL is the credential, so it is treated as one.
+
+- **The token is never stored.** It is 32 bytes from `secrets.token_urlsafe`, and only its SHA-256 digest reaches the database. The token appears in the creating response and nowhere else, and cannot be shown again: losing the URL means minting a new link, not recovering the old one.
+- **Every link expires**, between 1 and 90 days. The upper bound is a database check, so a mistake in the API cannot create a permanent link, and `read_shared_assessment` re-checks expiry and revocation on every read rather than trusting the caller.
+- **Revocation is immediate and permanent.** A withdrawn link is never re-armed.
+- **Only the owner of an assessment can create, list or withdraw its links**, enforced by row-level security and again inside each definer function.
+- **The shared view carries no account details.** No user id, no email, no reviewer identity — and the free-text description was never saved, so it cannot appear. The client rejects a payload containing any of those fields rather than ignoring them, so a backend change could not quietly start leaking one.
+- **An unknown, expired and revoked token are answered identically**, so a reader cannot learn from the response that a link once existed.
+- The page is served `Cache-Control: no-store` and `X-Robots-Tag: noindex, nofollow`, and is excluded from the session proxy because the reader has no session.
 
 ### Personal details in the description
 

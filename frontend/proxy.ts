@@ -21,4 +21,6 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
+// /shared/:token is deliberately absent: a share link is read by someone with no session,
+// and the token in the path is the only thing that authorises the read.
 export const config = { matcher: ["/", "/update-password", "/assessments/:path*", "/reviews/:path*"] };
