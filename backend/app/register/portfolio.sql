@@ -1,14 +1,17 @@
--- Only shared versions in the selected workspace. RLS still applies; no private drafts or other workspaces.
+-- Bound the snapshot before resolving emails or loading factor arrays. The extra row detects overflow.
+with visible as materialized (
+  select v.id
+  from register.assessment_versions v
+  join register.version_reviews r on r.version_id=v.id
+  where r.workspace_id=%(workspace_id)s
+    and register.review_role(%(workspace_id)s) in ('reviewer','admin')
+  order by v.assessment_id, v.version
+  limit %(max_rows)s
+)
 select v.id, v.assessment_id, v.user_id as owner_id,
-       coalesce(n.actor_name, v.user_id::text) as owner_name,
+       register.portfolio_owner_email(%(workspace_id)s, v.user_id) as owner_email,
        v.version, v.status, v.score, v.risk_level, v.created_at,
        v.answers->>'purpose' as purpose, v.answers->'dataTypes' as data_types,
        v.rules_version, v.mapping_version, coalesce(v.result->'factors', '[]'::jsonb) as factors
-from register.assessment_versions v
-join register.version_reviews r on r.version_id=v.id
-left join lateral (
-  select actor_name from register.review_actor_names(v.id) where actor_id=v.user_id
-) n on true
-where r.workspace_id=%(workspace_id)s
-  and register.review_role(%(workspace_id)s) in ('reviewer','admin')
+from visible join register.assessment_versions v on v.id=visible.id
 order by v.assessment_id, v.version;

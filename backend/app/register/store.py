@@ -25,6 +25,7 @@ class AssessmentLocked(Exception):
 
 Row = dict[str, Any]
 REVIEW_QUEUE_LIMIT = 100
+PORTFOLIO_VERSION_LIMIT = 1000
 PORTFOLIO_QUERY = Path(__file__).with_name("portfolio.sql").read_text(encoding="utf-8")
 
 
@@ -59,7 +60,9 @@ class PostgresRegisterStore:
             role = conn.execute("select register.review_role(%s) as role", (workspace_id,)).fetchone()
             if role["role"] not in ("reviewer", "admin"):
                 raise AssessmentNotFound
-            return conn.execute(PORTFOLIO_QUERY, {"workspace_id": workspace_id}).fetchall()
+            return conn.execute(PORTFOLIO_QUERY, {
+                "workspace_id": workspace_id, "max_rows": PORTFOLIO_VERSION_LIMIT + 1,
+            }).fetchall()
 
     def __init__(self, conninfo: str) -> None:
         self.pool = ConnectionPool(conninfo, min_size=1, max_size=5, open=False, kwargs={"row_factory": dict_row})

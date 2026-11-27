@@ -5,7 +5,7 @@ export type PortfolioVersion = {
   id: string;
   assessmentId: string;
   ownerId: string;
-  ownerName: string;
+  ownerEmail: string | null;
   version: number;
   status: keyof typeof STATUS_LABELS;
   score: number;
@@ -20,6 +20,8 @@ export type PortfolioVersion = {
 export type PortfolioSnapshot = {
   asOf: string;
   reviewIntervalDays: number;
+  versionLimit: number;
+  limitExceeded: boolean;
   versions: PortfolioVersion[];
 };
 export type PortfolioFilters = {
@@ -38,6 +40,10 @@ export const EMPTY_FILTERS: PortfolioFilters = {
 };
 export const RISK_LEVELS: RiskLevel[] = ["LOW", "MEDIUM", "HIGH"];
 export const DAY = 86_400_000;
+
+export function portfolioOwner(v: Pick<PortfolioVersion, "ownerEmail" | "ownerId">) {
+  return v.ownerEmail || `Email unavailable (account ${v.ownerId})`;
+}
 
 export function portfolioTitle(v: PortfolioVersion) {
   const purposes: Record<string, string> = PURPOSE_LABELS;
@@ -70,8 +76,11 @@ export function portfolioSummary(
   filters: PortfolioFilters,
 ) {
   const grouped = new Map<string, PortfolioVersion[]>();
-  for (const v of snapshot.versions)
-    grouped.set(v.assessmentId, [...(grouped.get(v.assessmentId) ?? []), v]);
+  for (const v of snapshot.versions) {
+    const history = grouped.get(v.assessmentId);
+    if (history) history.push(v);
+    else grouped.set(v.assessmentId, [v]);
+  }
   const projects = [...grouped.values()].map((versions) => {
     const history = versions.toSorted((a, b) => a.version - b.version);
     const latest = history.at(-1)!;

@@ -8,13 +8,14 @@ const owner = "00000000-0000-4000-8000-000000000001";
 const reviewer = "00000000-0000-4000-8000-000000000002";
 const outsider = "00000000-0000-4000-8000-000000000003";
 const submitter = "00000000-0000-4000-8000-000000000004";
-let workspace: string, otherWorkspace: string, assessment: string;
+let workspace: string, otherWorkspace: string, assessment: string, legacyWorkspace: string;
+let legacyVersion: string;
 const sql = readFileSync(
   new URL("../../backend/app/register/portfolio.sql", import.meta.url),
   "utf8",
-).replaceAll("%(workspace_id)s", "$1");
-const rows = (id = workspace) =>
-  db.query<{ id: string; version: number; owner_name: string }>(sql, [id]);
+).replaceAll("%(workspace_id)s", "$1").replaceAll("%(max_rows)s", "$2");
+const rows = (id = workspace, maxRows = 1001) =>
+  db.query<{ id: string; version: number; owner_email: string | null }>(sql, [id, maxRows]);
 
 async function asUser(id: string) {
   await db.exec("reset role; set role register_api;");
@@ -70,7 +71,14 @@ beforeAll(async () => {
     "20261112183910_tune_assessment_policies.sql",
     "20261115120000_register_service.sql",
     "20261118090000_review_workflow.sql",
+    "20261127090000_portfolio_owners.sql",
   ]) {
+    if (name === "20261118090000_review_workflow.sql") {
+      await asUser(owner);
+      legacyVersion = (await save()).id;
+      await db.query("update register.assessment_versions set status='in_review' where id=$1", [legacyVersion]);
+      await db.exec("reset role");
+    }
     await db.exec(
       readFileSync(
         new URL(`../../supabase/migrations/${name}`, import.meta.url),
@@ -97,6 +105,12 @@ beforeAll(async () => {
     workspace,
     submitter,
   ]);
+  legacyWorkspace = (await db.query<{ id: string }>(
+    "select register.create_review_workspace('Legacy team') as id",
+  )).rows[0].id;
+  await db.exec("reset role");
+  await db.query("insert into register.version_reviews(version_id,workspace_id) values($1,$2)", [legacyVersion, legacyWorkspace]);
+  await asUser(owner);
   const first = await save();
   assessment = first.assessment_id;
   await submit(first.id);
@@ -114,12 +128,42 @@ it("returns shared history and authorized owner labels, excluding private drafts
     await asUser(user);
     const result = (await rows()).rows;
     expect(result.map((r) => r.version)).toEqual([1, 2]);
-    expect(result.every((r) => r.owner_name === "user-1@example.test")).toBe(
+    expect(result.every((r) => r.owner_email === "user-1@example.test")).toBe(
       true,
     );
   }
   await asUser(reviewer);
   expect((await rows(otherWorkspace)).rows).toEqual([]);
+});
+
+it("resolves migrated owners without inventing audit actors or falling back to UUID emails", async () => {
+  await asUser(owner);
+  const events = await db.query<{actor_id: string | null}>("select actor_id from register.review_events where version_id=$1", [legacyVersion]);
+  expect(events.rows).toEqual([{actor_id: null}]);
+  expect((await rows(legacyWorkspace)).rows[0].owner_email).toBe("user-1@example.test");
+});
+
+it("bounds the SQL read deterministically and detects the extra row", async () => {
+  await asUser(owner);
+  expect((await rows(workspace, 1)).rows.map(r => r.version)).toEqual([1]);
+  expect((await rows(workspace, 2)).rows.map(r => r.version)).toEqual([1, 2]);
+});
+
+it("keeps owner lookup scoped and represents missing email explicitly", async () => {
+  await asUser(reviewer);
+  const email = async (space: string, user: string) => (await db.query<{email: string | null}>(
+    "select register.portfolio_owner_email($1,$2) as email", [space,user],
+  )).rows[0].email;
+  expect(await email(workspace, owner)).toBe("user-1@example.test");
+  expect(await email(otherWorkspace, owner)).toBeNull();
+  expect(await email(workspace, outsider)).toBeNull();
+  await expect(db.query("select email from auth.users")).rejects.toThrow();
+  await db.exec("reset role");
+  await db.query("update auth.users set email=null where id=$1", [owner]);
+  await asUser(reviewer);
+  expect((await rows()).rows[0].owner_email).toBeNull();
+  await db.exec("reset role");
+  await db.query("update auth.users set email='user-1@example.test' where id=$1", [owner]);
 });
 
 it("denies ordinary submitters, outsiders and revoked members even when they know workspace IDs", async () => {
@@ -128,6 +172,7 @@ it("denies ordinary submitters, outsiders and revoked members even when they kno
   for (const user of [submitter, outsider]) {
     await asUser(user);
     expect((await rows()).rows).toEqual([]);
+    expect((await db.query<{email: string | null}>("select register.portfolio_owner_email($1,$2) as email", [workspace,owner])).rows[0].email).toBeNull();
   }
   await asUser(owner);
   await db.query("select register.set_review_member($1,$2,null)", [
@@ -142,5 +187,6 @@ it("does not allow browser roles to query the private portfolio", async () => {
   for (const role of ["anon", "authenticated"]) {
     await db.exec(`reset role; set role ${role};`);
     await expect(rows()).rejects.toThrow();
+    await expect(db.query("select register.portfolio_owner_email($1,$2)", [workspace,owner])).rejects.toThrow();
   }
 });

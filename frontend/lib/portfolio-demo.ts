@@ -31,7 +31,7 @@ export function demoPortfolio(asOf: string): PortfolioSnapshot {
     id: `demo-${project}-${version}`,
     assessmentId: `demo-${project}`,
     ownerId: owner,
-    ownerName: owner,
+    ownerEmail: owner,
     purpose,
     dataTypes,
     version,
@@ -46,10 +46,12 @@ export function demoPortfolio(asOf: string): PortfolioSnapshot {
   return {
     asOf,
     reviewIntervalDays: 365,
+    versionLimit: 1000,
+    limitExceeded: false,
     versions: [
       make(
         1,
-        "Morgan · Community clinic",
+        "morgan@clinic.example",
         "healthResearch",
         ["health", "emails"],
         1,
@@ -60,7 +62,7 @@ export function demoPortfolio(asOf: string): PortfolioSnapshot {
       ),
       make(
         1,
-        "Morgan · Community clinic",
+        "morgan@clinic.example",
         "healthResearch",
         ["health", "emails"],
         2,
@@ -71,7 +73,7 @@ export function demoPortfolio(asOf: string): PortfolioSnapshot {
       ),
       make(
         2,
-        "Alex · Retail cooperative",
+        "alex@retail.example",
         "advertising",
         ["emails", "adId"],
         1,
@@ -82,7 +84,7 @@ export function demoPortfolio(asOf: string): PortfolioSnapshot {
       ),
       make(
         2,
-        "Alex · Retail cooperative",
+        "alex@retail.example",
         "advertising",
         ["emails", "adId"],
         2,
@@ -93,7 +95,7 @@ export function demoPortfolio(asOf: string): PortfolioSnapshot {
       ),
       make(
         3,
-        "Sam · University services",
+        "sam@university.example",
         "analytics",
         ["names"],
         1,
@@ -104,7 +106,7 @@ export function demoPortfolio(asOf: string): PortfolioSnapshot {
       ),
       make(
         4,
-        "Alex · Retail cooperative",
+        "alex@retail.example",
         "fraud",
         ["financial"],
         1,

@@ -8,6 +8,7 @@ import {
   RISK_LEVELS,
   portfolioSummary,
   portfolioTitle,
+  portfolioOwner,
   type PortfolioSnapshot,
   type PortfolioVersion,
 } from "@/lib/portfolio";
@@ -35,9 +36,23 @@ export function PortfolioDashboard({
   );
   const owners = [
     ...new Map(
-      snapshot.versions.map((v) => [v.ownerId, v.ownerName]),
+      snapshot.versions.map((v) => [v.ownerId, portfolioOwner(v)]),
     ).entries(),
   ].sort((a, b) => a[1].localeCompare(b[1]));
+  if (snapshot.limitExceeded) {
+    return (
+      <section className="card" aria-labelledby="portfolio-limit">
+        <h2 id="portfolio-limit">Portfolio is too large to display</h2>
+        <p role="alert">
+          This workspace exceeds the dashboard limit of {snapshot.versionLimit} shared versions.
+          Counts and trends are unavailable because showing only part of the history would be misleading.
+          Your saved assessments have not changed.
+        </p>
+        <p>Contact the application administrator for help reviewing this workspace.</p>
+        <Link href="/reviews">Review shared assessments</Link>
+      </section>
+    );
+  }
   return (
     <div className="step-panel portfolio">
       {demo && (
@@ -50,7 +65,7 @@ export function PortfolioDashboard({
         <h2 id="portfolio-filters">Find assessments</h2>
         <div className="portfolio-filters">
           <label>
-            Owner
+            Owner email
             <select
               value={filters.owner}
               onChange={(e) =>
@@ -202,7 +217,7 @@ export function PortfolioDashboard({
               <thead>
                 <tr>
                   <th scope="col">Assessment</th>
-                  <th scope="col">Owner</th>
+                  <th scope="col">Owner email</th>
                   <th scope="col">Risk</th>
                   <th scope="col">Status</th>
                   <th scope="col">Saved (UTC)</th>
@@ -222,7 +237,7 @@ export function PortfolioDashboard({
                       )}
                       <small>Version {v.version}</small>
                     </th>
-                    <td>{v.ownerName}</td>
+                    <td>{portfolioOwner(v)}</td>
                     <td>
                       <Risk entry={v} />
                     </td>

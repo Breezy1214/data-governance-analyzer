@@ -34,7 +34,7 @@ it("counts latest shared projects once and ignores old risk factors", () => {
 it("combines owner, status, inclusive dates and overdue filters across all summaries", () => {
   const date = snapshot.versions[1].savedAt.slice(0, 10);
   const summary = portfolioSummary(snapshot, {
-    owner: "Morgan · Community clinic",
+    owner: "morgan@clinic.example",
     status: "approved",
     from: date,
     to: date,
@@ -88,8 +88,8 @@ it("updates the visible list and counts then clears filters", () => {
   expect(screen.getByRole("status").textContent).toContain(
     "Showing 4 of 4 assessments",
   );
-  fireEvent.change(screen.getByLabelText("Owner"), {
-    target: { value: "Alex · Retail cooperative" },
+  fireEvent.change(screen.getByLabelText("Owner email"), {
+    target: { value: "alex@retail.example" },
   });
   fireEvent.change(screen.getByLabelText("Status"), {
     target: { value: "in_review" },
@@ -156,4 +156,34 @@ it("passes axe checks with populated, expanded, empty and invalid-filter states"
     </main>,
   );
   await expectNoViolations(view.container);
+});
+
+
+it("clearly labels unavailable emails without confusing them with account IDs", () => {
+  const versions = snapshot.versions.map(v => ({...v, ownerEmail: null}));
+  render(<PortfolioDashboard snapshot={{...snapshot, versions}} demo />);
+  expect(screen.getByRole("columnheader", {name: "Owner email"})).toBeTruthy();
+  expect(screen.getByRole("option", {name: `Email unavailable (account ${versions[0].ownerId})`})).toBeTruthy();
+});
+
+it("shows a capacity notice instead of incomplete counts or histories", async () => {
+  const view = render(<main><h1>Portfolio</h1><PortfolioDashboard snapshot={{...snapshot, limitExceeded: true, versions: []}} /></main>);
+  expect(screen.getByRole("alert").textContent).toContain("1000 shared versions");
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.queryByRole("table")).toBeNull();
+  expect(screen.queryByText(/No assessments have been shared/)).toBeNull();
+  expect(screen.getByRole("link", {name: "Review shared assessments"}).getAttribute("href")).toBe("/reviews");
+  await expectNoViolations(view.container);
+});
+
+it("preserves all versions without mutating the source when grouping a long history", () => {
+  const versions = Array.from({length: 1000}, (_, i) => Object.freeze({
+    ...snapshot.versions[0], id: `version-${i}`, version: 1000-i,
+  }));
+  const summary = portfolioSummary({...snapshot, versions}, EMPTY_FILTERS);
+  expect(summary.total).toBe(1);
+  expect(summary.projects[0].latest.version).toBe(1000);
+  expect(summary.projects[0].history).toHaveLength(1000);
+  expect(summary.projects[0].history[0].version).toBe(1);
+  expect(versions[0].version).toBe(1000);
 });
