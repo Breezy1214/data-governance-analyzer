@@ -8,6 +8,7 @@ const NAV = [
   { href: "/", label: "New assessment", icon: "plus" },
   { href: REGISTER_PATH, label: "My assessments", icon: "register" },
   { href: "/reviews", label: "Workspace reviews", icon: "recommendations" },
+  { href: "/portfolio", label: "Portfolio dashboard", icon: "grid" },
 ] as const;
 
 export function RegisterShell({ email, section, parent, current, title, intro, children }: {

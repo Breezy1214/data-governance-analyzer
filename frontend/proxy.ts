@@ -22,4 +22,4 @@ export async function proxy(request: NextRequest) {
 }
 
 // /shared/:token is left out: its reader has no session.
-export const config = { matcher: ["/", "/update-password", "/assessments/:path*", "/reviews/:path*"] };
+export const config = { matcher: ["/", "/update-password", "/assessments/:path*", "/reviews/:path*", "/portfolio/:path*"] };
