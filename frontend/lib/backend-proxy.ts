@@ -32,10 +32,11 @@ export async function forwardToBackend(request: Request, path: string, headers: 
   return new Response(response.status === 204 ? null : response.body, { status: response.status, headers: relayed });
 }
 
-/** Reads JSON from FastAPI for a server-rendered page. Null when it isn't found. */
-export async function readFromBackend(path: string, accessToken: string): Promise<unknown> {
+/** Reads JSON from FastAPI for a server-rendered page. Null when it isn't found. No token for a public route. */
+export async function readFromBackend(path: string, accessToken?: string): Promise<unknown> {
   const response = await fetch(backendUrl(path), {
-    cache: "no-store", redirect: "error", headers: bearer(accessToken), signal: AbortSignal.timeout(TIMEOUT_MS),
+    cache: "no-store", redirect: "error", headers: accessToken ? bearer(accessToken) : {},
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (response.status === 404) return null;
   if (response.status === 401) throw new AuthenticationError(401, "Please sign in again.");

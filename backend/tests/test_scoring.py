@@ -1,8 +1,12 @@
+import json
+from pathlib import Path
+
 import pytest
 from helpers import sample_request
 from pydantic import ValidationError
 
 from app.scoring import score_assessment
+from app.scoring.recommendations import get_mapping
 from app.scoring.rules import RULESET_V2_0
 
 ASSESSED_AT = "2026-01-01T00:00:00+00:00"
@@ -174,6 +178,28 @@ def test_response_reports_current_rules_version():
     result = score_assessment(sample_request(), assessed_at=ASSESSED_AT)
     assert result.rulesVersion == RULESET_V2_0.version
     assert result.schemaVersion == "3.1"
+
+
+CONTROL_MAPPING = Path(__file__).resolve().parents[2] / "frontend" / "lib" / "control-mapping.json"
+
+
+def test_control_mapping_covers_every_recommendation():
+    """The frontend's control mapping (SCRUM-36) must track the recommendation ids this side owns."""
+    mapping = json.loads(CONTROL_MAPPING.read_text(encoding="utf-8"))
+
+    produced = {item.id for item in get_mapping().recommendations}
+    mapped = set(mapping["controls"])
+    assert produced == mapped, {"unmapped": produced - mapped, "unknown": mapped - produced}
+
+
+def test_every_mapped_control_names_a_known_framework():
+    mapping = json.loads(CONTROL_MAPPING.read_text(encoding="utf-8"))
+    frameworks = set(mapping["frameworks"])
+    for recommendation, controls in mapping["controls"].items():
+        assert controls, recommendation
+        for framework, ids in controls.items():
+            assert framework in frameworks, (recommendation, framework)
+            assert ids, (recommendation, framework)
 
 
 def test_rejects_empty_data_types():

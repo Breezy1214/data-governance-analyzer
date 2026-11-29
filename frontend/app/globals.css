@@ -348,6 +348,25 @@ textarea::placeholder { color: var(--muted); }
 .detail-list dt { color: var(--muted); font-weight: 600; }
 .detail-list dd { margin: 2px 0 0; line-height: 1.5; overflow-wrap: anywhere; }
 
+/* Share links (SCRUM-36). */
+.share-create { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-top: 14px; }
+.share-create .select-field { margin: 0; padding-top: 0; border-top: 0; }
+.share-fresh { margin-top: 14px; }
+.share-url { display: block; margin: 8px 0; padding: 10px 12px; border-radius: 8px; background: var(--surface); font-family: var(--font-mono), monospace; font-size: 13px; overflow-wrap: anywhere; }
+.share-list-title { display: flex; align-items: center; gap: 8px; margin: 20px 0 8px; font-size: 15px; font-weight: 600; }
+.share-list { list-style: none; display: grid; gap: 8px; margin: 0; padding: 0; }
+.share-list > li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 10px; background: var(--paper); }
+.share-list > li[data-active="false"] { opacity: 0.7; }
+.share-list p { margin: 2px 0 0; }
+.shared-page { display: block; max-width: 920px; margin: 0 auto; padding: 32px 16px 64px; }
+
+/* Compliance exports (SCRUM-36). */
+.export-row + .export-row { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.export-row > h4 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
+.export-formats { display: flex; flex-wrap: wrap; gap: 8px; }
+.export-formats button { padding: 8px 14px; font-size: 14px; }
+.export-hint { color: var(--muted); font-size: 12px; font-weight: 400; }
+
 /* Legal obligations (SCRUM-33). "Required" is set apart from "Recommended" so the
    two can never be skim-read as the same strength of claim. */
 .obligation-group { margin-top: 18px; }

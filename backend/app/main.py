@@ -17,6 +17,8 @@ from app.register.portfolio import router as portfolio_router
 from app.register.reviews import router as review_router
 from app.register.routes import UNAVAILABLE, RegisterUnavailable
 from app.register.routes import router as register_router
+from app.register.shares import public_router as shared_router
+from app.register.shares import router as shares_router
 from app.register.store import PostgresRegisterStore
 from app.request_limits import RequestBodyLimitMiddleware
 from app.scoring import AssessmentRequest, AssessmentResponse
@@ -136,6 +138,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(register_router)
     app.include_router(review_router)
     app.include_router(portfolio_router)
+    app.include_router(shares_router)
+    app.include_router(shared_router)
     return app
 
 

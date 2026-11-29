@@ -29,6 +29,14 @@ PORTFOLIO_VERSION_LIMIT = 1000
 
 
 class RegisterStore(Protocol):
+    def create_share_link(self, user_id: str, version_id: UUID, token_hash: bytes, days: int) -> Row: ...
+
+    def revoke_share_link(self, user_id: str, link_id: UUID) -> bool: ...
+
+    def share_links_for(self, user_id: str, version_id: UUID) -> list[Row]: ...
+
+    def read_shared(self, token_hash: bytes) -> Row | None: ...
+
     def save(self, user_id: str, answers: Row, result: Row, assessment_id: UUID | None) -> tuple[UUID, int]: ...
 
     def entries(self, user_id: str) -> list[Row]: ...
@@ -68,6 +76,30 @@ class PostgresRegisterStore:
         with self.pool.connection() as conn, conn.transaction():
             conn.execute("select set_config('app.user_id', %s, true)", (user_id,))
             yield conn
+
+    def create_share_link(self, user_id: str, version_id: UUID, token_hash: bytes, days: int) -> Row:
+        try:
+            with self._as_user(user_id) as conn:
+                return conn.execute(
+                    "select * from register.create_share_link(%s, %s, %s)", (version_id, token_hash, days)
+                ).fetchone()
+        except InsufficientPrivilege:
+            raise AssessmentNotFound from None
+
+    def revoke_share_link(self, user_id: str, link_id: UUID) -> bool:
+        with self._as_user(user_id) as conn:
+            return conn.execute("select register.revoke_share_link(%s) as ok", (link_id,)).fetchone()["ok"]
+
+    def share_links_for(self, user_id: str, version_id: UUID) -> list[Row]:
+        with self._as_user(user_id) as conn:
+            return conn.execute("select * from register.share_links_for(%s)", (version_id,)).fetchall()
+
+    def read_shared(self, token_hash: bytes) -> Row | None:
+        """No user identity is set: the reader is not signed in."""
+        with self.pool.connection() as conn, conn.transaction():
+            return conn.execute(
+                "select * from register.read_shared_assessment(%s)", (token_hash,)
+            ).fetchone()
 
     def save(self, user_id: str, answers: Row, result: Row, assessment_id: UUID | None) -> tuple[UUID, int]:
         with self._as_user(user_id) as conn:

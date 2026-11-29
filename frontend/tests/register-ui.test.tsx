@@ -7,6 +7,7 @@ const router = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn() }));
 const pages = vi.hoisted(() => ({ loadRegister: vi.fn(), loadAssessmentPage: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("../lib/register-page", () => pages);
+vi.mock("../lib/share-server", () => ({ shareLinksFor: vi.fn(async () => []) }));
 vi.mock("../lib/review-server", () => ({
   reviewContext: vi.fn(async () => ({ workspaceId: null, role: null, events: [] })),
   reviewWorkspaces: vi.fn(async () => []),
