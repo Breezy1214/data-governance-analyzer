@@ -48,7 +48,7 @@ const KIND_DETAILS: Record<SensitiveKind, { label: string; placeholder: string }
 };
 
 /** Long pastes are bounded before parsing; the description itself holds far less. */
-const MAX_SCAN_LENGTH = 20_000;
+export const MAX_SCAN_LENGTH = 20_000;
 
 // ---------------------------------------------------------------------------
 // Normalization

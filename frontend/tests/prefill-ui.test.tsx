@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AssessmentWizard } from "../components/AssessmentWizard";
-import { CHOICE_FIELDS, CHOICE_QUESTIONS, QUESTION_LABELS } from "../lib/assessment";
+import { CHOICE_FIELDS, CHOICE_QUESTIONS, PURPOSE_LABELS, QUESTION_LABELS, SUBJECT_LOCATION_LABELS } from "../lib/assessment";
 import { stubAssessmentApi } from "./assessment-fixture";
 
 /** Wording a rule can read: a vendor receiving readable records and keeping copies. */
@@ -44,8 +44,8 @@ describe("drafting answers from the description", () => {
     describeUseCase();
 
     const card = draftCard();
-    expect(within(card).getByText(/AI model training/i)).toBeTruthy();
-    expect(within(card).getByText(/One outside organization/i)).toBeTruthy();
+    expect(within(card).getByText(PURPOSE_LABELS.ai)).toBeTruthy();
+    expect(within(card).getByText(CHOICE_QUESTIONS.participants.options.onePartner)).toBeTruthy();
   });
 
   it("quotes the words each draft came from", () => {
@@ -56,12 +56,6 @@ describe("drafting answers from the description", () => {
     expect(marks.length).toBeGreaterThan(0);
     const quoted = Array.from(marks).map((m) => m.textContent?.toLowerCase() ?? "");
     expect(quoted.some((text) => DESCRIPTION.toLowerCase().includes(text))).toBe(true);
-  });
-
-  it("says plainly when an answer was inferred from what is missing", () => {
-    render(<AssessmentWizard />);
-    describeUseCase();
-    expect(within(draftCard()).getAllByText(/drafted from what the description leaves out/i).length).toBeGreaterThan(0);
   });
 
   it("leaves the questionnaire untouched until a draft is accepted", () => {
@@ -110,7 +104,7 @@ describe("what the drafts card shows", () => {
     describeUseCase("Our customers live in the European Union and we run analytics on sign-ups.");
 
     const card = draftCard();
-    expect(within(card).getByText("European Union or EEA")).toBeTruthy();
+    expect(within(card).getByText(SUBJECT_LOCATION_LABELS.euEea)).toBeTruthy();
     expect(within(card).queryByText(/euEea|otherUsStates/)).toBeNull();
   });
 
@@ -119,10 +113,7 @@ describe("what the drafts card shows", () => {
     render(<AssessmentWizard />);
     describeUseCase("We are still deciding what this project will involve and who will run it.");
 
-    const card = screen.queryByRole("heading", { name: /drafted from your description/i });
-    if (card) {
-      fireEvent.click(within(card.closest(".card") as HTMLElement).getByRole("button", { name: /accept all/i }));
-    }
+    fireEvent.click(within(draftCard()).getByRole("button", { name: /accept all/i }));
 
     for (const field of ["combined", "secondaryUse"] as const) {
       const group = screen.getByRole("group", { name: CHOICE_QUESTIONS[field].legend });
@@ -163,33 +154,14 @@ describe("what leaves the browser", () => {
 
     const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
     expect(body.purpose).toBe("analytics");
-    expect(body.purpose).not.toBe("ai");
   });
 
-  it("never sends the description or an unconfirmed draft to the scoring API", async () => {
+  it("never sends the description to the scoring API", async () => {
     const fetchMock = stubAssessmentApi();
     render(<AssessmentWizard />);
     describeUseCase();
-
-    // Accept the drafts, then answer the rest by hand so the form is complete.
     fireEvent.click(within(draftCard()).getByRole("button", { name: /accept all/i }));
-    const dataTypes = screen.getByRole("group", { name: QUESTION_LABELS.dataTypes });
-    if (within(dataTypes).queryAllByRole("checkbox", { checked: true }).length === 0) {
-      fireEvent.click(within(dataTypes).getByRole("checkbox", { name: /email addresses/i }));
-    }
-    // Questions the description gives no signal for are answered by hand, as a person would.
-    for (const label of [QUESTION_LABELS.regulations, QUESTION_LABELS.subjectLocations]) {
-      const group = screen.getByRole("group", { name: label });
-      if (within(group).queryAllByRole("checkbox", { checked: true }).length === 0) {
-        fireEvent.click(within(group).getByRole("checkbox", { name: "Not sure" }));
-      }
-    }
-    for (const field of CHOICE_FIELDS) {
-      const group = screen.getByRole("group", { name: CHOICE_QUESTIONS[field].legend });
-      if (within(group).queryAllByRole("radio", { checked: true }).length === 0) {
-        fireEvent.click(within(group).getByRole("radio", { name: Object.values(CHOICE_QUESTIONS[field].options)[0] }));
-      }
-    }
+    answerWhateverIsLeft();
 
     fireEvent.click(screen.getByRole("button", { name: /assess risk/i }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());

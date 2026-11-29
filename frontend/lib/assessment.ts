@@ -123,6 +123,27 @@ export const QUESTION_LABELS = {
 
 export const QUESTION_COUNT = Object.keys(QUESTION_LABELS).length + CHOICE_FIELDS.length;
 
+const ANSWER_LABELS: Record<string, Record<string, string>> = {
+  dataTypes: DATA_TYPE_LABELS,
+  purpose: PURPOSE_LABELS,
+  regulations: REGULATION_LABELS,
+  subjectLocations: SUBJECT_LOCATION_LABELS,
+  ...Object.fromEntries(CHOICE_FIELDS.map((field) => [field, CHOICE_QUESTIONS[field].options])),
+};
+
+/** A question in the questionnaire's words, falling back to the field name for one it doesn't ask. */
+export function questionLabel(field: string): string {
+  if (field in QUESTION_LABELS) return QUESTION_LABELS[field as keyof typeof QUESTION_LABELS];
+  if (field in CHOICE_QUESTIONS) return CHOICE_QUESTIONS[field as ChoiceField].legend;
+  return field;
+}
+
+/** An answer in the questionnaire's words, so no option code ever reaches the screen. */
+export function answerLabel(field: string, value: string | string[]): string {
+  const labels = ANSWER_LABELS[field] ?? {};
+  return (Array.isArray(value) ? value : [value]).map((item) => labels[item] ?? item).join(", ");
+}
+
 export type DataType = keyof typeof DATA_TYPE_LABELS;
 export type Purpose = keyof typeof PURPOSE_LABELS;
 export type Regulation = keyof typeof REGULATION_LABELS;

@@ -1,36 +1,26 @@
 import type { ChoiceField, DataType, Purpose, Regulation, SubjectLocation } from "./assessment";
-import { findSensitiveData, type SensitiveKind } from "./sensitive-data";
+import { MAX_SCAN_LENGTH, findSensitiveData, type SensitiveKind } from "./sensitive-data";
 
 /**
- * Drafts questionnaire answers from the plain-language description (SCRUM-32).
- *
- * Deterministic keyword and pattern rules only — no model, no network. The description
- * never leaves the browser (docs/data-handling.md), and the same text always yields the
- * same draft, which is what lets the fixture corpus assert on it.
- *
- * Every suggestion is a draft the user must confirm. Nothing here reaches the scoring
- * API: the wizard writes a suggestion into the answers only once a human accepts it.
+ * Drafts questionnaire answers from the description with keyword and pattern rules only,
+ * no model and no network, so the description never leaves the browser
+ * (docs/data-handling.md) and the fixture corpus can assert on the output.
  */
 
-/** How far the text goes beyond a bare keyword toward actually stating the answer. */
+/** Strong: the wording states the answer. Weak: a heuristic or "Not sure" from silence. */
 export type MatchStrength = "strong" | "weak";
 
-/** The span of description text a suggestion was drawn from, so the UI can highlight it. */
 export type Evidence = { start: number; end: number; text: string };
 
 export type PrefillField = "dataTypes" | "purpose" | "regulations" | "subjectLocations" | ChoiceField;
 
 export type Suggestion = {
   field: PrefillField;
-  /** An array for the multi-select questions, a single option key for the rest. */
   value: string | string[];
   strength: MatchStrength;
   /** Empty when the suggestion comes from the absence of any signal; see UNSURE_WHEN_UNSTATED. */
   evidence: Evidence[];
 };
-
-/** Long pastes are bounded before scanning, matching the detector's own limit. */
-const MAX_SCAN_LENGTH = 20_000;
 
 type Rule<V extends string> = {
   value: V;
@@ -53,14 +43,12 @@ const NEGATION = /\b(no|not|never|nothing|none|without|cannot|can't|won't|wont|d
  */
 const CLAUSE_BREAK = /[.!?;:,]|\b(?:and|but|however|although|though|while|whereas)\b/i;
 
-/** Whether the words governing this match negate it. */
 function isNegated(text: string, start: number): boolean {
   const clause = text.slice(Math.max(0, start - 80), start).split(CLAUSE_BREAK).at(-1) ?? "";
   return NEGATION.test(clause);
 }
 
 /**
- * The first occurrence of any pattern that is not negated and that `accept` allows.
  * Every occurrence is tried, so "we do not keep copies of X; we keep copies of Y" still
  * finds the second. A negated match is evidence of the opposite, not weaker evidence,
  * so it is skipped rather than downgraded.
@@ -76,7 +64,6 @@ function firstMatch(text: string, patterns: RegExp[], accept: (start: number) =>
   return null;
 }
 
-/** The first rule that matches, with the span that matched it. Order is significance. */
 function pickOne<V extends string>(text: string, rules: Rule<V>[]): { value: V; strength: MatchStrength; evidence: Evidence } | null {
   for (const rule of rules) {
     const evidence = firstMatch(text, rule.patterns);
@@ -85,7 +72,6 @@ function pickOne<V extends string>(text: string, rules: Rule<V>[]): { value: V; 
   return null;
 }
 
-/** Every rule that matches, for the questions that take more than one answer. Strong if any match is. */
 function pickAll<V extends string>(text: string, rules: Rule<V>[]): { values: V[]; strength: MatchStrength; evidence: Evidence[] } {
   const values: V[] = [];
   const evidence: Evidence[] = [];
@@ -101,13 +87,9 @@ function pickAll<V extends string>(text: string, rules: Rule<V>[]): { values: V[
   return { values, strength, evidence };
 }
 
-// ---------------------------------------------------------------------------
-// Rules
-//
-// Patterns describe how people write about these things, not the regulations.
-// Keep them narrow: a false "yes" on a scored question silently inflates the
-// score, which is worse than leaving the question blank for the user to answer.
-// ---------------------------------------------------------------------------
+// Patterns describe how people write about these things, not the regulations. Keep them
+// narrow: a false "yes" on a scored question silently inflates the score, which is worse
+// than leaving the question blank for the user to answer.
 
 const DATA_TYPE_RULES: Rule<DataType>[] = [
   { value: "health", strength: "strong", patterns: [/\b(patient|clinical|medical|health|diagnos\w*|prescription|treatment|visit reasons?|appointment histor\w+)\b/i] },
@@ -183,7 +165,7 @@ const IDENTIFIER_PROTECTION_RULES: Rule<"notExchanged" | "cleartext" | "hashedTo
  */
 const RESIDENCE = /\b(live|lives|living|reside|resides|residing|residents?|based|located|customers?|consumers?|users?|members?|patients?|employees?|people|subjects?|individuals?|population)\b/i;
 
-/** The bounds of the sentence holding `start`..`end`, including its closing full stop. */
+/** Includes the closing full stop. */
 export function sentenceAround(text: string, start: number, end = start): { start: number; end: number } {
   const dot = text.indexOf(".", end);
   return { start: text.lastIndexOf(".", start) + 1, end: dot === -1 ? text.length : dot + 1 };
@@ -209,12 +191,10 @@ const SUBJECT_LOCATION_RULES: Rule<SubjectLocation>[] = [
   { value: "other", strength: "strong", patterns: [/\b(canada|canadian|australia|brazil|japan|india|singapore|south africa|mexico|switzerland|norway)\b/i] },
 ];
 
-/** Locations, keeping only the places the text says people actually live in. */
 function suggestSubjectLocations(text: string): Suggestion | null {
   const values: SubjectLocation[] = [];
   const evidence: Evidence[] = [];
 
-  // The sentence has to be about people somewhere, not just mention a country.
   const aboutResidents = (start: number) => {
     if (describesAnOrganisation(text, start)) return false;
     const sentence = sentenceAround(text, start);
@@ -280,10 +260,6 @@ const CONSISTENCY_RULES: Rule<YesNoUnsure>[] = [
   { value: "no", strength: "strong", patterns: [/\b(inconsistent|different formats?|messy (data|formats?)|varying formats?)\b/i] },
 ];
 
-// ---------------------------------------------------------------------------
-// Assembly
-// ---------------------------------------------------------------------------
-
 /**
  * Questions with a "Not sure" option. When nothing in the text answers one of these,
  * "Not sure" is offered: it is an honest reading of silence and the person still has to
@@ -302,7 +278,6 @@ function suggestion(field: PrefillField, value: string | string[], strength: Mat
   return { field, value, strength, evidence };
 }
 
-/** The data types named in the text, plus any whose actual values appear in it. */
 function suggestDataTypes(text: string): Suggestion | null {
   const named = pickAll(text, DATA_TYPE_RULES);
   const values = [...named.values];
@@ -319,7 +294,6 @@ function suggestDataTypes(text: string): Suggestion | null {
   return suggestion("dataTypes", values, named.strength, evidence);
 }
 
-/** Replaces a field's draft unless the text stated it outright. */
 function softSet(out: Suggestion[], field: PrefillField, value: string, evidence: Evidence[]): void {
   const existing = out.find((item) => item.field === field);
   if (existing?.strength === "strong") return;
@@ -393,8 +367,6 @@ export function suggestAnswers(source: string): Suggestion[] {
 
   applyCrossFieldRules(out, text);
 
-  // Silence is reported as "Not sure" where the question allows it, and left blank where
-  // it does not. No evidence span, because it was drawn from what the text does not say.
   for (const field of UNSURE_WHEN_UNSTATED) {
     if (!out.some((item) => item.field === field)) {
       out.push(suggestion(field, "notSure", "weak", []));

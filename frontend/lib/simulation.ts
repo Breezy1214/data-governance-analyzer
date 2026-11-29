@@ -1,12 +1,11 @@
 import {
-  CHOICE_QUESTIONS,
-  DATA_TYPE_LABELS,
-  QUESTION_LABELS,
+  answerLabel,
   hasUniqueValues,
   isRecord,
   isRiskLevel,
   isStringArray,
   postScoring,
+  questionLabel,
   riskLevelFor,
   type AssessmentInput,
   type AssessmentResult,
@@ -99,13 +98,7 @@ export function planLimit(simulation: Simulation): string | null {
 
 /** The question a safeguard answers differently, and its new answer, in the questionnaire's words. */
 export function answerChange(item: SimulatedSafeguard): { question: string; answer: string } {
-  if (item.field === "dataTypes" && Array.isArray(item.answer)) {
-    const labels: Record<string, string> = DATA_TYPE_LABELS;
-    return { question: QUESTION_LABELS.dataTypes, answer: item.answer.map((value) => labels[value] ?? value).join(", ") };
-  }
-  const question = (CHOICE_QUESTIONS as Record<string, { legend: string; options: Record<string, string> }>)[item.field];
-  const answer = String(item.answer);
-  return { question: question?.legend ?? item.field, answer: question?.options[answer] ?? answer };
+  return { question: questionLabel(item.field), answer: answerLabel(item.field, item.answer) };
 }
 
 /** The what-if section of the PDF: what the simulator shows, or the backend's plan when nothing is toggled. */
