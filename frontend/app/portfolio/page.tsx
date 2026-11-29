@@ -28,8 +28,9 @@ export default async function PortfolioPage({
     if (workspace !== undefined && !selected) notFound();
     return {
       workspaces,
-      selected,
-      snapshot: selected ? await loadPortfolio(selected.id, token) : null,
+      portfolio: selected
+        ? { workspace: selected, snapshot: await loadPortfolio(selected.id, token) }
+        : null,
     };
   });
   return (
@@ -44,23 +45,23 @@ export default async function PortfolioPage({
         {data.workspaces.map((w) => (
           <Link
             key={w.id}
-            className={data.selected?.id === w.id ? "primary" : "secondary"}
-            aria-current={data.selected?.id === w.id ? "page" : undefined}
+            className={data.portfolio?.workspace.id === w.id ? "primary" : "secondary"}
+            aria-current={data.portfolio?.workspace.id === w.id ? "page" : undefined}
             href={`/portfolio?workspace=${encodeURIComponent(w.id)}`}
           >
             {w.name}
           </Link>
         ))}
       </nav>
-      {data.snapshot ? (
+      {data.portfolio ? (
         <>
           <p>
-            Workspace: <strong>{data.selected!.name}</strong>. Private drafts
+            Workspace: <strong>{data.portfolio.workspace.name}</strong>. Private drafts
             are excluded. Each project shows its latest version shared here.
           </p>
           <PortfolioDashboard
-            key={data.selected!.id}
-            snapshot={data.snapshot}
+            key={data.portfolio.workspace.id}
+            snapshot={data.portfolio.snapshot}
           />
         </>
       ) : (

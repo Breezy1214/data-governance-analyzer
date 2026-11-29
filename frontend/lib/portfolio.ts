@@ -1,5 +1,5 @@
-import { DATA_TYPE_LABELS, PURPOSE_LABELS, type RiskLevel } from "./assessment";
-import { STATUS_LABELS } from "./register";
+import type { AssessmentInput, RiskFactor, RiskLevel } from "./assessment";
+import { STATUS_LABELS, type AssessmentStatus } from "./register";
 
 export type PortfolioVersion = {
   id: string;
@@ -7,15 +7,14 @@ export type PortfolioVersion = {
   ownerId: string;
   ownerEmail: string | null;
   version: number;
-  status: keyof typeof STATUS_LABELS;
+  status: AssessmentStatus;
   score: number;
   level: RiskLevel;
   savedAt: string;
-  purpose: string;
-  dataTypes: string[];
+  purpose: AssessmentInput["purpose"];
+  dataTypes: AssessmentInput["dataTypes"];
   rulesVersion: string;
-  mappingVersion: string;
-  factors: { ruleId: string; label: string }[];
+  factors: Pick<RiskFactor, "ruleId" | "label">[];
 };
 export type PortfolioSnapshot = {
   asOf: string;
@@ -43,12 +42,6 @@ export const DAY = 86_400_000;
 
 export function portfolioOwner(v: Pick<PortfolioVersion, "ownerEmail" | "ownerId">) {
   return v.ownerEmail || `Email unavailable (account ${v.ownerId})`;
-}
-
-export function portfolioTitle(v: PortfolioVersion) {
-  const purposes: Record<string, string> = PURPOSE_LABELS;
-  const types: Record<string, string> = DATA_TYPE_LABELS;
-  return `${purposes[v.purpose] ?? "Assessment"} · ${v.dataTypes.map((t) => types[t] ?? t).join(", ") || "No personal data types"}`;
 }
 
 /** UTC calendar dates make reminder and date-filter boundaries identical on server and client. */

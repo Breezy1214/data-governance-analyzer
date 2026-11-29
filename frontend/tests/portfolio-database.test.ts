@@ -10,12 +10,10 @@ const outsider = "00000000-0000-4000-8000-000000000003";
 const submitter = "00000000-0000-4000-8000-000000000004";
 let workspace: string, otherWorkspace: string, assessment: string, legacyWorkspace: string;
 let legacyVersion: string;
-const sql = readFileSync(
-  new URL("../../backend/app/register/portfolio.sql", import.meta.url),
-  "utf8",
-).replaceAll("%(workspace_id)s", "$1").replaceAll("%(max_rows)s", "$2");
 const rows = (id = workspace, maxRows = 1001) =>
-  db.query<{ id: string; version: number; owner_email: string | null }>(sql, [id, maxRows]);
+  db.query<{ id: string; version: number; owner_email: string | null }>(
+    "select * from register.portfolio_versions($1,$2)", [id, maxRows],
+  );
 
 async function asUser(id: string) {
   await db.exec("reset role; set role register_api;");
@@ -71,7 +69,7 @@ beforeAll(async () => {
     "20261112183910_tune_assessment_policies.sql",
     "20261115120000_register_service.sql",
     "20261118090000_review_workflow.sql",
-    "20261127090000_portfolio_owners.sql",
+    "20261127090000_portfolio_versions.sql",
   ]) {
     if (name === "20261118090000_review_workflow.sql") {
       await asUser(owner);
@@ -133,7 +131,7 @@ it("returns shared history and authorized owner labels, excluding private drafts
     );
   }
   await asUser(reviewer);
-  expect((await rows(otherWorkspace)).rows).toEqual([]);
+  await expect(rows(otherWorkspace)).rejects.toThrow("Not permitted");
 });
 
 it("resolves migrated owners without inventing audit actors or falling back to UUID emails", async () => {
@@ -149,14 +147,8 @@ it("bounds the SQL read deterministically and detects the extra row", async () =
   expect((await rows(workspace, 2)).rows.map(r => r.version)).toEqual([1, 2]);
 });
 
-it("keeps owner lookup scoped and represents missing email explicitly", async () => {
+it("keeps auth.users private and represents missing email explicitly", async () => {
   await asUser(reviewer);
-  const email = async (space: string, user: string) => (await db.query<{email: string}>(
-    "select email from register.portfolio_owner_emails($1) where owner_id=$2", [space,user],
-  )).rows[0]?.email ?? null;
-  expect(await email(workspace, owner)).toBe("user-1@example.test");
-  expect(await email(otherWorkspace, owner)).toBeNull();
-  expect(await email(workspace, outsider)).toBeNull();
   await expect(db.query("select email from auth.users")).rejects.toThrow();
   await db.exec("reset role");
   await db.query("update auth.users set email=null where id=$1", [owner]);
@@ -171,8 +163,7 @@ it("denies ordinary submitters, outsiders and revoked members even when they kno
   await submit((await save()).id);
   for (const user of [submitter, outsider]) {
     await asUser(user);
-    expect((await rows()).rows).toEqual([]);
-    expect((await db.query("select * from register.portfolio_owner_emails($1)", [workspace])).rows).toEqual([]);
+    await expect(rows()).rejects.toThrow("Not permitted");
   }
   await asUser(owner);
   await db.query("select register.set_review_member($1,$2,null)", [
@@ -180,13 +171,12 @@ it("denies ordinary submitters, outsiders and revoked members even when they kno
     reviewer,
   ]);
   await asUser(reviewer);
-  expect((await rows()).rows).toEqual([]);
+  await expect(rows()).rejects.toThrow("Not permitted");
 });
 
 it("does not allow browser roles to query the private portfolio", async () => {
   for (const role of ["anon", "authenticated"]) {
     await db.exec(`reset role; set role ${role};`);
     await expect(rows()).rejects.toThrow();
-    await expect(db.query("select * from register.portfolio_owner_emails($1)", [workspace])).rejects.toThrow();
   }
 });

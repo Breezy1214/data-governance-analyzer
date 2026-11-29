@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { riskLevelText, riskScoreText } from "@/components/AssessmentResultView";
-import { STATUS_LABELS, assessmentPath } from "@/lib/register";
+import { STATUS_LABELS, assessmentPath, assessmentTitle } from "@/lib/register";
 import {
   EMPTY_FILTERS,
   RISK_LEVELS,
   portfolioSummary,
-  portfolioTitle,
   portfolioOwner,
+  type PortfolioFilters,
   type PortfolioSnapshot,
   type PortfolioVersion,
 } from "@/lib/portfolio";
@@ -43,6 +43,14 @@ export function PortfolioDashboard({
       ].sort((a, b) => a[1].localeCompare(b[1])),
     [snapshot],
   );
+  const update =
+    (key: keyof PortfolioFilters) =>
+    (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+      setFilters((f) => ({
+        ...f,
+        [key]: e.target.type === "checkbox" ? (e.target as HTMLInputElement).checked : e.target.value,
+      }));
+  const trends = summary.projects.filter((p) => p.history.length > 1);
   if (snapshot.limitExceeded) {
     return (
       <section className="card" aria-labelledby="portfolio-limit">
@@ -72,9 +80,7 @@ export function PortfolioDashboard({
             Owner email
             <select
               value={filters.owner}
-              onChange={(e) =>
-                setFilters({ ...filters, owner: e.target.value })
-              }
+              onChange={update("owner")}
             >
               <option value="">All owners</option>
               {owners.map(([id, name]) => (
@@ -88,9 +94,7 @@ export function PortfolioDashboard({
             Status
             <select
               value={filters.status}
-              onChange={(e) =>
-                setFilters({ ...filters, status: e.target.value })
-              }
+              onChange={update("status")}
             >
               <option value="">All statuses</option>
               {Object.entries(STATUS_LABELS).map(([value, label]) => (
@@ -107,7 +111,7 @@ export function PortfolioDashboard({
               value={filters.from}
               aria-invalid={summary.invalidRange}
               aria-describedby="portfolio-date-note"
-              onChange={(e) => setFilters({ ...filters, from: e.target.value })}
+              onChange={update("from")}
             />
           </label>
           <label>
@@ -117,7 +121,7 @@ export function PortfolioDashboard({
               value={filters.to}
               aria-invalid={summary.invalidRange}
               aria-describedby="portfolio-date-note"
-              onChange={(e) => setFilters({ ...filters, to: e.target.value })}
+              onChange={update("to")}
             />
           </label>
         </div>
@@ -131,14 +135,14 @@ export function PortfolioDashboard({
           </p>
         )}
         <div className="actions wrap">
-          <label>
+          <label className="choice">
             <input
+              className="choice-input"
               type="checkbox"
               checked={filters.overdue}
-              onChange={(e) =>
-                setFilters({ ...filters, overdue: e.target.checked })
-              }
-            />{" "}
+              onChange={update("overdue")}
+            />
+            <span className="choice-mark" aria-hidden="true" />
             Overdue only
           </label>
           <button
@@ -230,10 +234,10 @@ export function PortfolioDashboard({
                   <tr key={v.assessmentId}>
                     <th scope="row">
                       {demo ? (
-                        portfolioTitle(v)
+                        assessmentTitle(v)
                       ) : (
                         <Link href={assessmentPath(v.assessmentId, v.version)}>
-                          {portfolioTitle(v)}
+                          {assessmentTitle(v)}
                         </Link>
                       )}
                       <small>Version {v.version}</small>
@@ -270,16 +274,14 @@ export function PortfolioDashboard({
           choose projects by their latest version; each selected project keeps
           its full visible history.
         </p>
-        {summary.projects
-          .filter((p) => p.history.length > 1)
-          .map(({ latest, history }) => {
+        {trends.map(({ latest, history }) => {
             const delta = latest.score - history[0].score;
             const changedRules =
               new Set(history.map((v) => v.rulesVersion)).size > 1;
             return (
               <details className="portfolio-trend" key={latest.assessmentId}>
                 <summary>
-                  {portfolioTitle(latest)} —{" "}
+                  {assessmentTitle(latest)} —{" "}
                   {delta === 0
                     ? "No score change"
                     : `${Math.abs(delta)} points ${delta < 0 ? "lower" : "higher"}`}{" "}
@@ -294,7 +296,7 @@ export function PortfolioDashboard({
                 <div className="portfolio-table-scroll">
                   <table className="register-table">
                     <caption>
-                      Score history for {portfolioTitle(latest)}
+                      Score history for {assessmentTitle(latest)}
                     </caption>
                     <thead>
                       <tr>
@@ -321,7 +323,7 @@ export function PortfolioDashboard({
               </details>
             );
           })}
-        {!summary.projects.some((p) => p.history.length > 1) && (
+        {!trends.length && (
           <p>No reassessment history in this selection yet.</p>
         )}
       </section>

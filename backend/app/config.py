@@ -24,11 +24,6 @@ class Settings:
     database_url: str = ""
     # Shared with the Next.js server. X-Demo-Client is only trusted on requests that carry it.
     demo_proxy_secret: str = ""
-    portfolio_review_days: int = 365
-
-    def __post_init__(self) -> None:
-        if not 1 <= self.portfolio_review_days <= 3650:
-            raise ValueError("PORTFOLIO_REVIEW_DAYS must be between 1 and 3650.")
 
     @property
     def docs_enabled(self) -> bool:
@@ -57,5 +52,4 @@ class Settings:
             scoring_rate_total=int(os.getenv("SCORING_RATE_TOTAL", cls.scoring_rate_total)),
             database_url=os.getenv("DATABASE_URL", ""),
             demo_proxy_secret=os.getenv("DEMO_PROXY_SECRET", ""),
-            portfolio_review_days=int(os.getenv("PORTFOLIO_REVIEW_DAYS", cls.portfolio_review_days)),
         )

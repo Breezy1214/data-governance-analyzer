@@ -5,11 +5,11 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
-from pathlib import Path
 from typing import Any, Protocol
 from uuid import UUID
 
 from psycopg import Connection
+from psycopg.errors import InsufficientPrivilege
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
@@ -26,7 +26,6 @@ class AssessmentLocked(Exception):
 Row = dict[str, Any]
 REVIEW_QUEUE_LIMIT = 100
 PORTFOLIO_VERSION_LIMIT = 1000
-PORTFOLIO_QUERY = Path(__file__).with_name("portfolio.sql").read_text(encoding="utf-8")
 
 
 class RegisterStore(Protocol):
@@ -42,7 +41,7 @@ class RegisterStore(Protocol):
 
     def review_queue(self, user_id: str) -> list[Row]: ...
 
-    def portfolio_versions(self, user_id: str, workspace_id: UUID) -> list[Row]: ...
+    def portfolio_versions(self, user_id: str, workspace_id: UUID) -> tuple[list[Row], bool]: ...
 
     def review_context(self, user_id: str, version_id: UUID) -> Row: ...
 
@@ -124,14 +123,16 @@ class PostgresRegisterStore:
         with self._as_user(user_id) as conn:
             return conn.execute("select * from register.review_queue(%s)", (REVIEW_QUEUE_LIMIT,)).fetchall()
 
-    def portfolio_versions(self, user_id: str, workspace_id: UUID) -> list[Row]:
-        with self._as_user(user_id) as conn:
-            role = conn.execute("select register.review_role(%s) as role", (workspace_id,)).fetchone()
-            if role["role"] not in ("reviewer", "admin"):
-                raise AssessmentNotFound
-            return conn.execute(PORTFOLIO_QUERY, {
-                "workspace_id": workspace_id, "max_rows": PORTFOLIO_VERSION_LIMIT + 1,
-            }).fetchall()
+    def portfolio_versions(self, user_id: str, workspace_id: UUID) -> tuple[list[Row], bool]:
+        """Shared versions in a workspace the caller reviews, and whether there were more than the limit."""
+        try:
+            with self._as_user(user_id) as conn:
+                rows = conn.execute("select * from register.portfolio_versions(%s,%s)",
+                                    (workspace_id, PORTFOLIO_VERSION_LIMIT + 1)).fetchall()
+        except InsufficientPrivilege:
+            raise AssessmentNotFound from None
+        exceeded = len(rows) > PORTFOLIO_VERSION_LIMIT
+        return ([] if exceeded else rows), exceeded
 
     def review_context(self, user_id: str, version_id: UUID) -> Row:
         # RLS limits this lookup and audit rows to the owner/authorized workspace reviewer.
