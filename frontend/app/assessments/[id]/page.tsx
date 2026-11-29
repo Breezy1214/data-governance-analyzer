@@ -23,7 +23,6 @@ export default async function SavedAssessment(props: AssessmentPageProps) {
   const [context, workspaces, shareLinks] = await Promise.all([
     reviewContext(accessToken, selected.id),
     isOwner ? reviewWorkspaces(accessToken) : [],
-    // Only the owner can have share links, and only the owner is shown them.
     isOwner ? shareLinksFor(accessToken, selected.id) : [],
   ]);
   const title = assessmentTitle(input);
@@ -68,7 +67,6 @@ export default async function SavedAssessment(props: AssessmentPageProps) {
 
           <ComplianceExports input={input} result={result} signOff={approvalSignOff(selected.status, context.events)} />
 
-          {/* Only the owner may share; the backend enforces it too. */}
           {isOwner && <ShareLinks versionId={selected.id} initial={shareLinks} />}
           <AssessmentRecord input={input} result={result} description={DESCRIPTION_NOT_SAVED}
             status={STATUS_LABELS[selected.status]} />

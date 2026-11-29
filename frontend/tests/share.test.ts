@@ -2,14 +2,13 @@ import { describe, expect, it } from "vitest";
 import { isShareLink, toSharedAssessment } from "../lib/share";
 import { assessmentResult, completeInput as input } from "./assessment-fixture";
 
-/** What the public endpoint returns for a live link. */
 const shared = {
   assessmentId: "2f6f8a0e-0000-4000-8000-00000000abcd",
   version: 3,
   status: "approved",
   score: assessmentResult.score,
   level: assessmentResult.level,
-  answers: { ...input, description: undefined } as Record<string, unknown>,
+  answers: Object.fromEntries(Object.entries(input).filter(([key]) => key !== "description")),
   result: assessmentResult,
   savedAt: "2026-11-20T09:30:00.000Z",
   rulesVersion: "2.0",
@@ -17,8 +16,6 @@ const shared = {
   expiresAt: "2026-12-20T09:30:00.000Z",
   readOnly: true,
 };
-
-delete shared.answers.description;
 
 describe("reading a shared assessment", () => {
   it("accepts the public endpoint's shape", () => {
@@ -32,10 +29,6 @@ describe("reading a shared assessment", () => {
     expect(toSharedAssessment({ ...shared, readOnly: undefined })).toBeNull();
   });
 
-  /**
-   * Rejected rather than stripped: if the backend ever started sending owner identity,
-   * failing loudly is safer than quietly rendering a page that happens to ignore it.
-   */
   it.each(["ownerId", "ownerName", "userId", "email", "createdBy", "description"])(
     "refuses a payload carrying %s",
     (field) => {

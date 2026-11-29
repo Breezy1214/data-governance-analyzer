@@ -2,72 +2,38 @@
 
 import { useState } from "react";
 import { LocalTime } from "./LocalTime";
-import {
-  SHARE_DEFAULT_DAYS, SHARE_MAX_DAYS, SHARE_MIN_DAYS, isShareLink, type ShareLink,
-} from "@/lib/share";
+import { SHARE_DAY_OPTIONS, SHARE_DEFAULT_DAYS, createShare, revokeShare, type ShareLink } from "@/lib/share";
 
-/**
- * Read-only share links for legal or partner review (SCRUM-36).
- *
- * The URL is the credential, so the token is shown once, at creation, and never again:
- * the list below can only say that a link exists, when it expires, and whether it has
- * been withdrawn. Losing the URL means making a new link, not recovering the old one.
- */
-
-const FAILED = "That didn't work. Try again.";
-
+/** The URL is the credential, so it is shown once at creation; the list can only say a link exists. */
 export function ShareLinks({ versionId, initial }: { versionId: string; initial: ShareLink[] }) {
   const [links, setLinks] = useState(initial);
   const [days, setDays] = useState(SHARE_DEFAULT_DAYS);
-  const [fresh, setFresh] = useState<{ url: string; expiresAt: string } | null>(null);
+  const [fresh, setFresh] = useState<{ id: string; url: string; expiresAt: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-
-  const refresh = async () => {
-    const response = await fetch(`/api/shares/${versionId}`, { cache: "no-store" });
-    if (!response.ok) return;
-    const body: unknown = await response.json().catch(() => null);
-    if (Array.isArray(body)) setLinks(body.filter(isShareLink));
-  };
 
   const create = async () => {
     setBusy(true);
     setError(null);
     setCopied(false);
-    try {
-      const response = await fetch("/api/shares", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ versionId, days }),
-        cache: "no-store",
-      });
-      const body: unknown = await response.json().catch(() => null);
-      if (!response.ok || !body || typeof body !== "object" || !("token" in body)) throw new Error(FAILED);
-      const { token, expiresAt } = body as { token: string; expiresAt: string };
-      setFresh({ url: `${window.location.origin}/shared/${token}`, expiresAt });
-      await refresh();
-    } catch {
-      setError(FAILED);
-    } finally {
-      setBusy(false);
-    }
+    const created = await createShare(versionId, days);
+    setBusy(false);
+    if (typeof created === "string") return setError(created);
+    const { id, token, createdAt, expiresAt } = created;
+    setFresh({ id, url: `${window.location.origin}/shared/${token}`, expiresAt });
+    setLinks((current) => [{ id, createdAt, expiresAt, revokedAt: null, active: true }, ...current]);
   };
 
   const revoke = async (id: string) => {
     setBusy(true);
     setError(null);
-    try {
-      const response = await fetch(`/api/shares/${id}`, { method: "DELETE", cache: "no-store" });
-      if (!response.ok) throw new Error(FAILED);
-      // A withdrawn link is dead immediately; drop the copied URL with it.
-      setFresh(null);
-      await refresh();
-    } catch {
-      setError(FAILED);
-    } finally {
-      setBusy(false);
-    }
+    const failed = await revokeShare(id);
+    setBusy(false);
+    if (failed) return setError(failed);
+    setFresh((current) => (current?.id === id ? null : current));
+    const revokedAt = new Date().toISOString();
+    setLinks((current) => current.map((link) => (link.id === id ? { ...link, revokedAt, active: false } : link)));
   };
 
   const active = links.filter((link) => link.active);
@@ -88,7 +54,7 @@ export function ShareLinks({ versionId, initial }: { versionId: string; initial:
             disabled={busy}
             onChange={(event) => setDays(Number(event.target.value))}
           >
-            {[SHARE_MIN_DAYS, 7, 30, SHARE_MAX_DAYS].map((option) => (
+            {SHARE_DAY_OPTIONS.map((option) => (
               <option key={option} value={option}>{option} {option === 1 ? "day" : "days"}</option>
             ))}
           </select>
@@ -126,26 +92,25 @@ export function ShareLinks({ versionId, initial }: { versionId: string; initial:
         <p className="method-note">No links yet.</p>
       ) : (
         <ul className="share-list">
-          {links.map((link) => (
-            <li key={link.id} data-active={link.active}>
-              <div>
-                <b>{link.active ? "Active" : link.revokedAt ? "Withdrawn" : "Expired"}</b>
-                <p className="method-note">
-                  Created <LocalTime value={link.createdAt} />
-                  {link.active
-                    ? <> · expires <LocalTime value={link.expiresAt} /></>
-                    : link.revokedAt
-                      ? <> · withdrawn <LocalTime value={link.revokedAt} /></>
-                      : <> · expired <LocalTime value={link.expiresAt} /></>}
-                </p>
-              </div>
-              {link.active && (
-                <button type="button" className="secondary" disabled={busy} onClick={() => revoke(link.id)}>
-                  Withdraw
-                </button>
-              )}
-            </li>
-          ))}
+          {links.map((link) => {
+            const [state, verb, at] = link.active ? ["Active", "expires", link.expiresAt]
+              : link.revokedAt ? ["Withdrawn", "withdrawn", link.revokedAt] : ["Expired", "expired", link.expiresAt];
+            return (
+              <li key={link.id} data-active={link.active}>
+                <div>
+                  <b>{state}</b>
+                  <p className="method-note">
+                    Created <LocalTime value={link.createdAt} /> · {verb} <LocalTime value={at} />
+                  </p>
+                </div>
+                {link.active && (
+                  <button type="button" className="secondary" disabled={busy} onClick={() => revoke(link.id)}>
+                    Withdraw
+                  </button>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>

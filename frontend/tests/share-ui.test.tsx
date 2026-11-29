@@ -13,17 +13,19 @@ const active = {
   active: true,
 };
 
-function stubApi(handlers: { create?: object; list?: object[]; revokeOk?: boolean } = {}) {
+function stubApi(handlers: { revokeOk?: boolean } = {}) {
   const calls: { url: string; method: string; body?: string }[] = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     calls.push({ url, method: init?.method ?? "GET", body: init?.body as string | undefined });
     if (init?.method === "POST") {
-      return new Response(JSON.stringify(handlers.create ?? { id: LINK_ID, token: "tok_abc123", expiresAt: active.expiresAt }), { status: 201 });
+      return new Response(JSON.stringify({
+        id: LINK_ID, token: "tok_abc123", createdAt: active.createdAt, expiresAt: active.expiresAt,
+      }), { status: 201 });
     }
     if (init?.method === "DELETE") {
       return new Response(null, { status: handlers.revokeOk === false ? 404 : 204 });
     }
-    return new Response(JSON.stringify(handlers.list ?? [active]), { status: 200 });
+    throw new Error(`Unexpected request to ${url}`);
   }));
   return calls;
 }
@@ -68,7 +70,6 @@ describe("creating a share link", () => {
 });
 
 describe("the list of existing links", () => {
-  /** The list is built from what the API returns, which never includes a token. */
   it("shows status and dates but no URL", () => {
     render(<ShareLinks versionId={VERSION} initial={[active]} />);
 
@@ -101,8 +102,22 @@ describe("withdrawing a link", () => {
     fireEvent.click(await screen.findByRole("button", { name: /withdraw/i }));
 
     await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
-    // The URL on screen must not outlive the link it points at.
     await waitFor(() => expect(screen.queryByText(/shown once/i)).toBeNull());
+  });
+
+  it("keeps a new link's URL on screen when an older link is withdrawn", async () => {
+    const older = { ...active, id: "0f6f8a0e-0000-4000-8000-00000000abcd" };
+    const calls = stubApi();
+    render(<ShareLinks versionId={VERSION} initial={[older]} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /create link/i }));
+    await screen.findByText(/shown once/i);
+    await waitFor(() => expect(screen.getAllByRole("button", { name: /withdraw/i })).toHaveLength(2));
+
+    fireEvent.click(screen.getAllByRole("button", { name: /withdraw/i })[1]);
+
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.url.endsWith(older.id))).toBe(true));
+    expect(screen.getByText(/shown once/i)).toBeTruthy();
   });
 
   it("says so if withdrawing fails", async () => {

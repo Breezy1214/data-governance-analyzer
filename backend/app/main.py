@@ -137,7 +137,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(register_router)
     app.include_router(review_router)
     app.include_router(shares_router)
-    # Anonymous: a share link is read by someone without an account.
     app.include_router(shared_router)
     return app
 

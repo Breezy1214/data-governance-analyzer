@@ -4,21 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import type { AssessmentInput, AssessmentResult } from "@/lib/assessment";
 import {
   CONTROL_MAPPING_APPROVAL,
-  EXPORT_LABELS,
+  EXPORTS,
   downloadComplianceExport,
   exportProvenance,
   type ExportFormat,
   type ExportKind,
 } from "@/lib/compliance-exports";
 import type { ReviewEvent } from "@/lib/review";
-
-/**
- * Compliance-format downloads (SCRUM-36).
- *
- * The standard report says what we found; these say it in the shape a compliance team
- * files. Everything is built in the browser from the assessment already on screen, so
- * choosing a format makes no request and the description never travels with the file.
- */
 
 const FORMATS: { format: ExportFormat; label: string; hint: string }[] = [
   { format: "docx", label: "Word", hint: "to finish and sign" },
@@ -30,18 +22,13 @@ const FORMATS: { format: ExportFormat; label: string; hint: string }[] = [
 export function ComplianceExports({ input, result, signOff }: {
   input: AssessmentInput;
   result: AssessmentResult;
-  /** The approval recorded in the register, included in the export as an internal record. */
   signOff?: ReviewEvent;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const pending = useRef<AbortController | null>(null);
 
-  /**
-   * A Word or PDF export can take a moment. If the assessment it was built from is cleared
-   * or replaced first — start over, a step change, the idle timeout — the file must not
-   * still arrive, or a person is handed a document for answers that no longer exist.
-   */
+  // A file for answers that were cleared or replaced must never arrive.
   useEffect(() => {
     return () => {
       pending.current?.abort();
@@ -56,17 +43,15 @@ export function ComplianceExports({ input, result, signOff }: {
     setBusy(`${kind}-${format}`);
     setError(null);
     try {
-      await downloadComplianceExport(kind, format, input, result, controller.signal, signOff);
+      await downloadComplianceExport(kind, format, { input, result, signOff }, controller.signal);
     } catch {
       if (!controller.signal.aborted) {
         setError("That export could not be built. Try again, or use another format.");
       }
     } finally {
-      // A superseded or cancelled run must not clear a newer run's busy state.
-      if (pending.current === controller) {
-        pending.current = null;
-        if (!controller.signal.aborted) setBusy(null);
-      }
+      // A cancelled run still frees the buttons; only a newer run may keep them busy.
+      if (pending.current === controller) pending.current = null;
+      if (pending.current === null) setBusy(null);
     }
   };
 
@@ -78,9 +63,9 @@ export function ComplianceExports({ input, result, signOff }: {
         record with the sign-off left blank, not a filed assessment.
       </p>
 
-      {(Object.keys(EXPORT_LABELS) as ExportKind[]).map((kind) => (
+      {(Object.entries(EXPORTS) as [ExportKind, (typeof EXPORTS)[ExportKind]][]).map(([kind, { label: title }]) => (
         <div className="export-row" key={kind}>
-          <h4>{EXPORT_LABELS[kind]}</h4>
+          <h4>{title}</h4>
           <div className="export-formats">
             {FORMATS.map(({ format, label, hint }) => (
               <button

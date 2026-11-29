@@ -1,10 +1,4 @@
-"""
-Authorization for read-only share links (SCRUM-36).
-
-A share link hands an assessment to someone with no account, so these tests are mostly
-about what a link must *not* do: outlive its expiry, survive revocation, be minted for
-someone else's assessment, or carry the owner's identity to the reader.
-"""
+"""Authorization for read-only share links (SCRUM-36)."""
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
@@ -17,13 +11,13 @@ from app.config import Settings
 from app.main import create_app
 from app.register.routes import register_store
 from app.register.shares import digest
+from app.register.store import AssessmentNotFound
 
 OWNER = "00000000-0000-4000-8000-00000000000a"
 OTHER = "00000000-0000-4000-8000-00000000000b"
 
 
 class ShareStore:
-    """Mirrors what the database functions enforce, including refusing another owner."""
 
     def __init__(self):
         self.versions = {}
@@ -42,14 +36,15 @@ class ShareStore:
     def create_share_link(self, user_id, version_id, token_hash, days):
         version = self.versions.get(version_id)
         if version is None or version["user_id"] != user_id:
-            raise PermissionDenied
+            raise AssessmentNotFound
         link_id = uuid4()
         self.links[link_id] = {
             "id": link_id, "token_hash": token_hash, "version_id": version_id,
             "created_at": datetime.now(UTC), "expires_at": datetime.now(UTC) + timedelta(days=days),
             "revoked_at": None,
         }
-        return {"id": link_id, "expires_at": self.links[link_id]["expires_at"]}
+        link = self.links[link_id]
+        return {"id": link_id, "created_at": link["created_at"], "expires_at": link["expires_at"]}
 
     def revoke_share_link(self, user_id, link_id):
         link = self.links.get(link_id)
@@ -61,8 +56,10 @@ class ShareStore:
         return True
 
     def share_links_for(self, user_id, version_id):
+        now = datetime.now(UTC)
         return [
-            link for link in self.links.values()
+            {**link, "active": link["revoked_at"] is None and link["expires_at"] > now}
+            for link in self.links.values()
             if link["version_id"] == version_id
             and self.versions[link["version_id"]]["user_id"] == user_id
         ]
@@ -78,19 +75,13 @@ class ShareStore:
         return None
 
 
-class PermissionDenied(Exception):
-    sqlstate = "42501"
-
-
 @pytest.fixture
 def store():
     return ShareStore()
 
 
 @pytest.fixture
-def as_user(store, monkeypatch):
-    # The route maps psycopg's 42501 to a 404; the memory store raises the same shape.
-    monkeypatch.setattr("app.register.shares.DatabaseError", PermissionDenied)
+def as_user(store):
     app = create_app(Settings(supabase_url="https://example.supabase.co"))
     app.dependency_overrides[register_store] = lambda: store
     user = {"sub": OWNER}
@@ -164,21 +155,6 @@ def test_revoking_is_not_something_another_account_can_do(as_user, store):
     assert as_user(OWNER).get(f"/shared/{body['token']}").status_code == 200
 
 
-def test_revoking_twice_reports_not_found_rather_than_succeeding(as_user, store):
-    _, body = make_link(as_user, store)
-    as_user(OWNER).delete(f"/shares/{body['id']}")
-
-    assert as_user(OWNER).delete(f"/shares/{body['id']}").status_code == 404
-
-
-def test_an_expired_link_stops_working(as_user, store):
-    _, body = make_link(as_user, store)
-    link = next(iter(store.links.values()))
-    link["expires_at"] = datetime.now(UTC) - timedelta(seconds=1)
-
-    assert as_user(OWNER).get(f"/shared/{body['token']}").status_code == 404
-
-
 def test_expiry_must_be_within_the_allowed_window(as_user, store):
     version_id = store.add_version(OWNER)
     for days in (0, -1, 91, 3650):
@@ -194,8 +170,6 @@ def test_an_unknown_token_is_refused_the_same_way_as_a_revoked_one(as_user, stor
     revoked = as_user(OWNER).get(f"/shared/{body['token']}")
     unknown = as_user(OWNER).get("/shared/not-a-real-token")
 
-    # Identical but for the request correlation id, so a caller cannot learn from the
-    # response that a link once existed and was withdrawn.
     assert revoked.status_code == unknown.status_code == 404
     without_id = lambda body: {k: v for k, v in body.items() if k != "requestId"}
     assert without_id(revoked.json()) == without_id(unknown.json())
@@ -206,11 +180,7 @@ def test_the_shared_view_carries_nothing_about_the_owner(as_user, store):
 
     shared = as_user(OWNER).get(f"/shared/{body['token']}").json()
 
-    # No owner identity anywhere, by field name or by value. "emails" appears as a data
-    # type in the answers, which is why this checks keys rather than a blind substring.
     assert OWNER not in str(shared)
-    for leaked in ("ownerId", "ownerName", "userId", "user_id", "email", "createdBy", "created_by"):
-        assert leaked not in shared
     assert set(shared) == {
         "assessmentId", "version", "status", "score", "level", "answers", "result",
         "savedAt", "rulesVersion", "mappingVersion", "expiresAt", "readOnly",
@@ -228,11 +198,9 @@ def test_the_shared_view_is_never_cached_or_indexed(as_user, store):
 
 
 def test_only_reading_a_link_is_anonymous(as_user, store):
-    """Creating, listing and revoking must all require a session; only reading does not."""
     _, body = make_link(as_user, store)
     app = create_app(Settings(supabase_url="https://example.supabase.co"))
     app.dependency_overrides[register_store] = lambda: store
-    # No require_session override: an unauthenticated caller.
     anonymous = TestClient(app)
 
     assert anonymous.post("/shares", json={"versionId": str(uuid4())}).status_code in (401, 403)

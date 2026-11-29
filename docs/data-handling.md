@@ -50,7 +50,7 @@ A saved assessment can be shared with someone who has no account (SCRUM-36). The
 - **The token is never stored.** It is 32 bytes from `secrets.token_urlsafe`, and only its SHA-256 digest reaches the database. The token appears in the creating response and nowhere else, and cannot be shown again: losing the URL means minting a new link, not recovering the old one.
 - **Every link expires**, between 1 and 90 days. The upper bound is a database check, so a mistake in the API cannot create a permanent link, and `read_shared_assessment` re-checks expiry and revocation on every read rather than trusting the caller.
 - **Revocation is immediate and permanent.** A withdrawn link is never re-armed.
-- **Only the owner of an assessment can create, list or withdraw its links**, enforced by row-level security and again inside each definer function.
+- **Only the owner of an assessment can create, list or withdraw its links.** The API role has no grants on `register.share_links`; it reaches the table only through definer functions that each check ownership. Deleting a draft assessment deletes its links.
 - **The shared view carries no account details.** No user id, no email, no reviewer identity — and the free-text description was never saved, so it cannot appear. The client rejects a payload containing any of those fields rather than ignoring them, so a backend change could not quietly start leaking one.
 - **An unknown, expired and revoked token are answered identically**, so a reader cannot learn from the response that a link once existed.
 - The page is served `Cache-Control: no-store` and `X-Robots-Tag: noindex, nofollow`, and is excluded from the session proxy because the reader has no session.

@@ -1,19 +1,22 @@
 import {
-  CHOICE_QUESTIONS,
   CHOICE_FIELDS,
-  DATA_TYPE_LABELS,
   PURPOSE_LABELS,
-  SUBJECT_LOCATION_LABELS,
+  subjectLocationText,
   type AssessmentInput,
   type AssessmentResult,
-  type ChoiceField,
   type Obligation,
 } from "./assessment";
 import {
   DISCLAIMER,
   NOT_A_LEGAL_OPINION,
+  answerLabel,
+  dataTypeText,
+  factorItems,
   formatAssessedAt,
   formatCheckedOn,
+  obligationText,
+  renderAssessmentPdf,
+  signOffPairs,
   type ReportModel,
   type ReportSection,
 } from "./report";
@@ -22,15 +25,8 @@ import { redactSensitiveData } from "./sensitive-data";
 import controlCatalog from "./control-mapping.json";
 
 /**
- * Compliance-format exports (SCRUM-36).
- *
- * The standard report says what we found. These say it in the shape a compliance team
- * has to file: a GDPR Article 35(7) DPIA and a CPPA risk-assessment summary. Both are
- * built from the same assessment, in the browser, from the same ReportModel the PDF
- * renderer already takes — so a new format costs a builder, not a new renderer.
- *
- * None of this is a filed assessment. It is a drafted record for a human to complete,
- * check and sign, and every export says so.
+ * DPIA (GDPR Article 35(7)) and CPPA exports, built as the same ReportModel the PDF
+ * renderer takes. Each is a drafted record for a human to complete and sign, not a filing.
  */
 
 export const DPIA_NOT_FILED =
@@ -54,20 +50,14 @@ type ControlCatalog = {
 
 const CONTROLS = controlCatalog as ControlCatalog;
 
-export const CONTROL_MAPPING_VERSION = CONTROLS.version;
 export const CONTROL_MAPPING_APPROVAL = CONTROLS.approvalStatus;
-export const CONTROL_MAPPING_CHECKED_ON = CONTROLS.checkedOn;
 
-/**
- * Said beside the mappings in every export. An exported file outlives the screen it was
- * made on: whoever opens it has no other way to learn the mappings are still unapproved.
- */
+/** Travels inside every file: a reader with only the document has no other way to learn the mappings are unapproved. */
 export const CONTROL_MAPPING_NOTICE = CONTROLS.approvalStatus === "approved"
   ? `Control mappings from catalog v${CONTROLS.version}, approved; checked ${formatCheckedOn(CONTROLS.checkedOn)}.`
   : `Control mappings from catalog v${CONTROLS.version} are PENDING REVIEW and have not been approved. `
     + `Checked ${formatCheckedOn(CONTROLS.checkedOn)}. Confirm each mapping before relying on it.`;
 
-/** The controls a recommendation helps satisfy, as "Framework: ID, ID" lines. */
 export function controlsFor(recommendationId: string): string[] {
   const mapped = CONTROLS.controls[recommendationId];
   if (!mapped) return [];
@@ -75,30 +65,10 @@ export function controlsFor(recommendationId: string): string[] {
     .map(([key, ids]) => `${CONTROLS.frameworks[key].name}: ${ids.join(", ")}`);
 }
 
-function answer(field: ChoiceField, input: AssessmentInput): string {
-  const options: Record<string, string> = CHOICE_QUESTIONS[field].options;
-  return options[input[field]] ?? "Not answered";
-}
-
-function listOr(values: string[], fallback: string): string {
-  return values.length > 0 ? values.join(", ") : fallback;
-}
-
-function dataTypes(input: AssessmentInput): string {
-  return listOr(input.dataTypes.map((item) => DATA_TYPE_LABELS[item]), "None selected");
-}
-
 function locations(input: AssessmentInput): string {
-  return listOr(input.subjectLocations.map((item) => SUBJECT_LOCATION_LABELS[item]), "Not answered");
+  return subjectLocationText(input.subjectLocations) || "Not answered";
 }
 
-function obligationLine(item: Obligation): string {
-  const sources = item.sources.map((s) => `${s.publisher}, ${s.title}, ${s.url}`).join("; ");
-  return `${item.title}. ${item.summary} Why it applies: ${item.whyItApplies} Deadline: ${item.deadline}`
-    + (sources ? ` Sources: ${sources}` : "");
-}
-
-/** Every recommendation, with the controls it maps to, as one list item each. */
 function measures(result: AssessmentResult): string[] {
   return result.recommendations.map((item) => {
     const controls = controlsFor(item.id);
@@ -108,33 +78,21 @@ function measures(result: AssessmentResult): string[] {
 }
 
 /**
- * The approval already recorded in the register. It is a record of who signed off inside
- * this tool, kept apart from the DPO advice and the legal attestation, which stay blank:
- * an internal approval is not the consultation Article 35(2) asks for, and presenting it
- * as one would be the most dangerous thing these documents could do.
+ * Kept apart from the DPO advice and attestation, which stay blank: an internal approval
+ * is not the consultation Article 35(2) asks for and must not read as one.
  */
-function reviewRecordSection(signOff: ReviewEvent | undefined): ReportSection[] {
+function reviewRecordSection(signOff: ReviewEvent | undefined): ReportSection {
   if (!signOff) {
-    return [{
+    return {
       heading: "Assessment review record",
       kind: "pairs",
       pairs: [{
         label: "Status",
         value: "Not approved in the register at the time of export. This document records no internal sign-off.",
       }],
-    }];
+    };
   }
-  const recorded = signOff.actor_id
-    ? [
-      { label: "Approved by", value: signOff.actor_name },
-      { label: "Reviewer account ID", value: signOff.actor_id },
-      { label: "Approved at", value: formatAssessedAt(signOff.occurred_at) },
-      { label: "Assessment version", value: `${signOff.assessment_id} / ${signOff.version}` },
-      { label: "Decision comment", value: redactSensitiveData(signOff.comment).trim() },
-      { label: "Rubric and catalog", value: `${signOff.rules_version} / ${signOff.mapping_version}` },
-    ]
-    : [{ label: "Approved by", value: "Not on record. This version was approved before sign-off records were kept." }];
-  return [{
+  return {
     heading: "Assessment review record",
     kind: "pairs",
     pairs: [
@@ -143,9 +101,9 @@ function reviewRecordSection(signOff: ReviewEvent | undefined): ReportSection[] 
         value: "An internal approval recorded in this tool. It is not a data protection officer's "
           + "advice, a supervisory authority consultation, or a legal attestation.",
       },
-      ...recorded,
+      ...signOffPairs(signOff, "Approved by"),
     ],
-  }];
+  };
 }
 
 function sharedMeta(result: AssessmentResult): { label: string; value: string }[] {
@@ -153,7 +111,7 @@ function sharedMeta(result: AssessmentResult): { label: string; value: string }[
     { label: "Assessed", value: formatAssessedAt(result.assessedAt) },
     { label: "Scoring rules version", value: result.rulesVersion },
     { label: "Recommendation catalog version", value: result.mappingVersion },
-    { label: "Control mapping version", value: CONTROL_MAPPING_VERSION },
+    { label: "Control mapping version", value: CONTROLS.version },
     { label: "Control mapping status", value: CONTROL_MAPPING_APPROVAL === "approved" ? "Approved" : "Pending review" },
     ...(result.obligationsVersion
       ? [{ label: "Obligations catalog version", value: result.obligationsVersion }]
@@ -161,17 +119,9 @@ function sharedMeta(result: AssessmentResult): { label: string; value: string }[
   ];
 }
 
-/**
- * A DPIA laid out in the order Article 35(7) lists: (a) a systematic description of the
- * processing and its purposes, (b) necessity and proportionality, (c) the risks to the
- * rights and freedoms of data subjects, and (d) the measures envisaged to address them.
- *
- * The headings name the sub-paragraphs so a reviewer can check the record against the
- * Article without translating our wording into theirs.
- */
+/** Headings name the Article 35(7) sub-paragraphs so a reviewer can check the record against the Article. */
 export function buildDpiaModel(input: AssessmentInput, result: AssessmentResult, signOff?: ReviewEvent): ReportModel {
-  const required = result.requiredObligations ?? [];
-  const recommended = result.recommendedObligations ?? [];
+  const obligations = [...(result.requiredObligations ?? []), ...(result.recommendedObligations ?? [])];
 
   const sections: ReportSection[] = [
     {
@@ -185,12 +135,12 @@ export function buildDpiaModel(input: AssessmentInput, result: AssessmentResult,
       pairs: [
         { label: "Description of the envisaged processing", value: redactSensitiveData(input.description).trim() },
         { label: "Purpose of the processing", value: PURPOSE_LABELS[input.purpose] },
-        { label: "Categories of personal data", value: dataTypes(input) },
+        { label: "Categories of personal data", value: dataTypeText(input) },
         { label: "Location of data subjects", value: locations(input) },
-        { label: "Recipients", value: answer("participants", input) },
-        { label: "Who controls the processing environment", value: answer("environmentControl", input) },
-        { label: "Protection applied to identifiers", value: answer("identifierProtection", input) },
-        { label: "Retention of keys, hashes or copies", value: answer("retainedArtifacts", input) },
+        { label: "Recipients", value: answerLabel("participants", input) },
+        { label: "Who controls the processing environment", value: answerLabel("environmentControl", input) },
+        { label: "Protection applied to identifiers", value: answerLabel("identifierProtection", input) },
+        { label: "Retention of keys, hashes or copies", value: answerLabel("retainedArtifacts", input) },
       ],
     },
     {
@@ -198,10 +148,10 @@ export function buildDpiaModel(input: AssessmentInput, result: AssessmentResult,
       kind: "pairs",
       pairs: [
         { label: "Lawful basis", value: "To be recorded by the controller. This tool does not determine a lawful basis." },
-        { label: "Data minimisation", value: `${input.dataTypes.length} categor${input.dataTypes.length === 1 ? "y" : "ies"} of personal data: ${dataTypes(input)}` },
-        { label: "Could the data be reused beyond this purpose?", value: answer("secondaryUse", input) },
-        { label: "Will it be combined with other datasets?", value: answer("combined", input) },
-        { label: "Does identifiable data change custody?", value: answer("custodyChange", input) },
+        { label: "Data minimisation", value: `${input.dataTypes.length} categor${input.dataTypes.length === 1 ? "y" : "ies"} of personal data: ${dataTypeText(input)}` },
+        { label: "Could the data be reused beyond this purpose?", value: answerLabel("secondaryUse", input) },
+        { label: "Will it be combined with other datasets?", value: answerLabel("combined", input) },
+        { label: "Does identifiable data change custody?", value: answerLabel("custodyChange", input) },
         { label: "Proportionality", value: result.guidance },
       ],
     },
@@ -216,9 +166,7 @@ export function buildDpiaModel(input: AssessmentInput, result: AssessmentResult,
     {
       heading: "(c) Risk factors identified",
       kind: "list",
-      items: result.factors.length > 0
-        ? result.factors.map((factor) => `${factor.label} (+${factor.points})`)
-        : ["No risk factors applied to this use case."],
+      items: factorItems(result),
     },
     {
       heading: "(d) Measures envisaged to address the risks",
@@ -233,16 +181,12 @@ export function buildDpiaModel(input: AssessmentInput, result: AssessmentResult,
     sections.push({ heading: "Matters requiring specialist review", kind: "list", items: result.limitations });
   }
 
-  if (required.length > 0 || recommended.length > 0) {
-    sections.push({
-      heading: "Related legal obligations",
-      kind: "list",
-      items: [...required, ...recommended].map(obligationLine),
-    });
+  if (obligations.length > 0) {
+    sections.push({ heading: "Related legal obligations", kind: "list", items: obligations.map(obligationText) });
   }
 
   sections.push(
-    ...reviewRecordSection(signOff),
+    reviewRecordSection(signOff),
     {
       heading: "Consultation and sign-off",
       kind: "pairs",
@@ -266,7 +210,6 @@ export function buildDpiaModel(input: AssessmentInput, result: AssessmentResult,
   };
 }
 
-/** The CPPA risk-assessment summary: purpose, processing, risks, safeguards, decision. */
 export function buildCppaModel(input: AssessmentInput, result: AssessmentResult, signOff?: ReviewEvent): ReportModel {
   const cppa = (result.requiredObligations ?? []).find((item) => item.id === "CPPA_RISK_ASSESSMENT");
 
@@ -277,19 +220,17 @@ export function buildCppaModel(input: AssessmentInput, result: AssessmentResult,
       kind: "pairs",
       pairs: [
         { label: "Purpose of processing", value: PURPOSE_LABELS[input.purpose] },
-        { label: "Categories of personal information", value: dataTypes(input) },
+        { label: "Categories of personal information", value: dataTypeText(input) },
         { label: "Location of consumers", value: locations(input) },
-        { label: "Parties involved", value: answer("participants", input) },
-        { label: "Operational elements", value: `${answer("environmentControl", input)}; identifiers ${answer("identifierProtection", input).toLowerCase()}` },
+        { label: "Parties involved", value: answerLabel("participants", input) },
+        { label: "Operational elements", value: `${answerLabel("environmentControl", input)}; identifiers ${answerLabel("identifierProtection", input).toLowerCase()}` },
         { label: "Description", value: redactSensitiveData(input.description).trim() },
       ],
     },
     {
       heading: "Negative impacts to consumer privacy",
       kind: "list",
-      items: result.factors.length > 0
-        ? result.factors.map((factor) => `${factor.label} (+${factor.points})`)
-        : ["No risk factors applied to this use case."],
+      items: factorItems(result),
     },
     {
       heading: "Safeguards to address those impacts",
@@ -309,7 +250,7 @@ export function buildCppaModel(input: AssessmentInput, result: AssessmentResult,
         { label: "Decision", value: "" },
       ],
     },
-    ...reviewRecordSection(signOff),
+    reviewRecordSection(signOff),
     {
       heading: "Attestation",
       kind: "pairs",
@@ -333,7 +274,6 @@ export function buildCppaModel(input: AssessmentInput, result: AssessmentResult,
   };
 }
 
-/** The whole assessment as data, for a GRC tool to ingest. */
 export type JsonExport = {
   exportVersion: string;
   generatedAt: string;
@@ -360,7 +300,6 @@ export type JsonExport = {
     controls: Partial<Record<FrameworkKey, string[]>>;
   }[];
   obligations: { status: "required" | "recommended"; id: string; title: string; deadline: string; sources: string[] }[];
-  /** The internal approval recorded in the register, if any. Never a legal sign-off. */
   reviewRecord: {
     approved: boolean;
     approvedBy?: string;
@@ -372,17 +311,12 @@ export type JsonExport = {
   disclaimer: string;
 };
 
-export const JSON_EXPORT_VERSION = "1.0";
-
-/**
- * The description is deliberately absent: it never leaves the browser, and a file a
- * person may email or upload to a GRC tool is exactly where it must not reappear.
- */
+/** No description: a file uploaded to a GRC tool is exactly where it must not reappear. */
 export function buildJsonExport(
   input: AssessmentInput,
   result: AssessmentResult,
-  now = new Date(),
   signOff?: ReviewEvent,
+  now = new Date(),
 ): JsonExport {
   const answers: Record<string, string | string[]> = {
     dataTypes: input.dataTypes,
@@ -398,16 +332,16 @@ export function buildJsonExport(
   ];
 
   return {
-    exportVersion: JSON_EXPORT_VERSION,
+    exportVersion: "1.0",
     generatedAt: now.toISOString(),
     assessment: {
       schemaVersion: result.schemaVersion,
       rulesVersion: result.rulesVersion,
       mappingVersion: result.mappingVersion,
       ...(result.obligationsVersion ? { obligationsVersion: result.obligationsVersion } : {}),
-      controlMappingVersion: CONTROL_MAPPING_VERSION,
-      controlMappingApprovalStatus: CONTROL_MAPPING_APPROVAL,
-      controlMappingCheckedOn: CONTROL_MAPPING_CHECKED_ON,
+      controlMappingVersion: CONTROLS.version,
+      controlMappingApprovalStatus: CONTROLS.approvalStatus,
+      controlMappingCheckedOn: CONTROLS.checkedOn,
       assessedAt: result.assessedAt,
       score: result.score,
       level: result.level,
@@ -444,36 +378,24 @@ function summarise(item: Obligation) {
   };
 }
 
-/** Catalog versions a reader needs to reproduce an export. */
 export function exportProvenance(result: AssessmentResult): string {
   const checked = result.obligationsCheckedOn ? `, citations checked ${formatCheckedOn(result.obligationsCheckedOn)}` : "";
   return `Rules v${result.rulesVersion}, recommendations v${result.mappingVersion}, `
-    + `controls v${CONTROL_MAPPING_VERSION}${result.obligationsVersion ? `, obligations v${result.obligationsVersion}` : ""}${checked}.`;
+    + `controls v${CONTROLS.version}${result.obligationsVersion ? `, obligations v${result.obligationsVersion}` : ""}${checked}.`;
 }
-
-// ---------------------------------------------------------------------------
-// Downloads
-// ---------------------------------------------------------------------------
 
 export type ExportFormat = "pdf" | "docx" | "json";
 export type ExportKind = "dpia" | "cppa";
 
-export const EXPORT_LABELS: Record<ExportKind, string> = {
-  dpia: "DPIA (GDPR Article 35)",
-  cppa: "California risk assessment (CPPA)",
+export const EXPORTS: Record<ExportKind, {
+  label: string;
+  filename: string;
+  build: (input: AssessmentInput, result: AssessmentResult, signOff?: ReviewEvent) => ReportModel;
+}> = {
+  dpia: { label: "DPIA (GDPR Article 35)", filename: "dpia-gdpr-article-35", build: buildDpiaModel },
+  cppa: { label: "California risk assessment (CPPA)", filename: "cppa-risk-assessment", build: buildCppaModel },
 };
 
-const BUILDERS: Record<ExportKind, (input: AssessmentInput, result: AssessmentResult, signOff?: ReviewEvent) => ReportModel> = {
-  dpia: buildDpiaModel,
-  cppa: buildCppaModel,
-};
-
-const FILENAMES: Record<ExportKind, string> = {
-  dpia: "dpia-gdpr-article-35",
-  cppa: "cppa-risk-assessment",
-};
-
-/** Hands the browser a file without ever uploading one. */
 function save(bytes: BlobPart, type: string, filename: string): void {
   const url = URL.createObjectURL(new Blob([bytes], { type }));
   const link = document.createElement("a");
@@ -484,38 +406,31 @@ function save(bytes: BlobPart, type: string, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-/**
- * Builds and downloads one compliance export. Everything happens in the browser: the
- * assessment is already in memory, so no request is made and the description cannot
- * leave with it.
- */
+/** Built in the browser from the assessment in memory, so nothing is uploaded. */
 export async function downloadComplianceExport(
   kind: ExportKind,
   format: ExportFormat,
-  input: AssessmentInput,
-  result: AssessmentResult,
-  signal?: AbortSignal,
-  signOff?: ReviewEvent,
+  assessment: { input: AssessmentInput; result: AssessmentResult; signOff?: ReviewEvent },
+  signal: AbortSignal,
 ): Promise<void> {
-  if (signal?.aborted) return;
-  const name = FILENAMES[kind];
+  const { input, result, signOff } = assessment;
+  const { filename: name, build } = EXPORTS[kind];
 
   if (format === "json") {
-    const json = JSON.stringify(buildJsonExport(input, result, new Date(), signOff), null, 2);
-    if (!signal?.aborted) save(json, "application/json", `${name}.json`);
+    save(JSON.stringify(buildJsonExport(input, result, signOff), null, 2), "application/json", `${name}.json`);
     return;
   }
 
-  const model = BUILDERS[kind](input, result, signOff);
+  const model = build(input, result, signOff);
 
   if (format === "docx") {
     const { renderReportDocx, DOCX_MEDIA_TYPE } = await import("./docx-report");
+    if (signal.aborted) return;
     const bytes = await renderReportDocx(model);
-    if (!signal?.aborted) save(bytes, DOCX_MEDIA_TYPE, `${name}.docx`);
+    if (!signal.aborted) save(bytes, DOCX_MEDIA_TYPE, `${name}.docx`);
     return;
   }
 
-  const { renderAssessmentPdf } = await import("./report");
   const doc = await renderAssessmentPdf(model);
-  if (!signal?.aborted) doc.save(`${name}.pdf`);
+  if (!signal.aborted) doc.save(`${name}.pdf`);
 }

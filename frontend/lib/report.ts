@@ -71,7 +71,7 @@ function recommendationText(item: Recommendation): string {
  * One obligation flattened to a single list item. The PDF has no links, so each source is
  * spelled out in full: a reader with the paper copy must still be able to reach the statute.
  */
-function obligationText(item: Obligation): string {
+export function obligationText(item: Obligation): string {
   const sources = item.sources.map((source) => `Source: ${source.publisher}, ${source.title}, ${source.url}`);
   return [
     `${item.title}.`,
@@ -112,18 +112,33 @@ function obligationSections(result: AssessmentResult): ReportSection[] {
   }))];
 }
 
-function signOffSection(approval: ReviewEvent): ReportSection {
-  const recorded = approval.actor_id ? [
-    { label: "Reviewer", value: approval.actor_name },
+/** The recorded approval as label/value rows; `reviewer` names the first row. */
+export function signOffPairs(approval: ReviewEvent, reviewer: string): { label: string; value: string }[] {
+  return approval.actor_id ? [
+    { label: reviewer, value: approval.actor_name },
     { label: "Reviewer account ID", value: approval.actor_id },
     { label: "Approved at", value: formatAssessedAt(approval.occurred_at) },
     { label: "Assessment version", value: `${approval.assessment_id} / ${approval.version}` },
     { label: "Decision comment", value: redactSensitiveData(approval.comment).trim() },
     { label: "Rubric and catalog", value: `${approval.rules_version} / ${approval.mapping_version}` },
-  ] : [{ label: "Reviewer", value: "Not on record. This version was approved before sign-off records were kept." }];
+  ] : [{ label: reviewer, value: "Not on record. This version was approved before sign-off records were kept." }];
+}
+
+function signOffSection(approval: ReviewEvent): ReportSection {
   return { heading: "Review sign-off", kind: "pairs", pairs: [
-    { label: "Scope", value: "Approval applies to this saved assessment, not to a what-if simulation." }, ...recorded,
+    { label: "Scope", value: "Approval applies to this saved assessment, not to a what-if simulation." },
+    ...signOffPairs(approval, "Reviewer"),
   ] };
+}
+
+export function dataTypeText(input: AssessmentInput): string {
+  return input.dataTypes.map((item) => DATA_TYPE_LABELS[item]).join(", ") || "None selected";
+}
+
+export function factorItems(result: AssessmentResult): string[] {
+  return result.factors.length
+    ? result.factors.map((factor) => `${factor.label} (+${factor.points})`)
+    : ["No risk factors applied to this use case."];
 }
 
 export function buildReportModel(
@@ -140,7 +155,7 @@ export function buildReportModel(
       pairs: [
         {
           label: "Information involved",
-          value: input.dataTypes.map((item) => DATA_TYPE_LABELS[item]).join(", ") || "None selected",
+          value: dataTypeText(input),
         },
         { label: QUESTION_LABELS.purpose, value: PURPOSE_LABELS[input.purpose] },
         ...CHOICE_FIELDS.map((field) => ({ label: CHOICE_QUESTIONS[field].legend, value: answerLabel(field, input) })),
@@ -166,9 +181,7 @@ export function buildReportModel(
     {
       heading: "Contributing risk factors",
       kind: "list",
-      items: result.factors.length
-        ? result.factors.map((factor) => `${factor.label} (+${factor.points})`)
-        : ["No risk factors applied to this use case."],
+      items: factorItems(result),
     },
     {
       heading: "Recommended actions",
@@ -239,7 +252,7 @@ function simulationSections({ source, assessed, simulated, safeguards }: Simulat
   ];
 }
 
-function answerLabel(field: ChoiceField, input: AssessmentInput): string {
+export function answerLabel(field: ChoiceField, input: AssessmentInput): string {
   const options: Record<string, string> = CHOICE_QUESTIONS[field].options;
   return options[input[field]] ?? "Not answered";
 }

@@ -9,6 +9,7 @@ from typing import Any, Protocol
 from uuid import UUID
 
 from psycopg import Connection
+from psycopg.errors import InsufficientPrivilege
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
@@ -74,10 +75,13 @@ class PostgresRegisterStore:
             yield conn
 
     def create_share_link(self, user_id: str, version_id: UUID, token_hash: bytes, days: int) -> Row:
-        with self._as_user(user_id) as conn:
-            return conn.execute(
-                "select * from register.create_share_link(%s, %s, %s)", (version_id, token_hash, days)
-            ).fetchone()
+        try:
+            with self._as_user(user_id) as conn:
+                return conn.execute(
+                    "select * from register.create_share_link(%s, %s, %s)", (version_id, token_hash, days)
+                ).fetchone()
+        except InsufficientPrivilege:
+            raise AssessmentNotFound from None
 
     def revoke_share_link(self, user_id: str, link_id: UUID) -> bool:
         with self._as_user(user_id) as conn:
@@ -88,10 +92,7 @@ class PostgresRegisterStore:
             return conn.execute("select * from register.share_links_for(%s)", (version_id,)).fetchall()
 
     def read_shared(self, token_hash: bytes) -> Row | None:
-        """
-        Runs with no user identity set: a share link is read by someone who is not signed
-        in, and the definer function enforces expiry and revocation itself.
-        """
+        """No user identity is set: the reader is not signed in."""
         with self.pool.connection() as conn, conn.transaction():
             return conn.execute(
                 "select * from register.read_shared_assessment(%s)", (token_hash,)

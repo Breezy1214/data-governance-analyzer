@@ -6,6 +6,7 @@ from helpers import sample_request
 from pydantic import ValidationError
 
 from app.scoring import score_assessment
+from app.scoring.recommendations import get_mapping
 from app.scoring.rules import RULESET_V2_0
 
 ASSESSED_AT = "2026-01-01T00:00:00+00:00"
@@ -179,26 +180,20 @@ def test_response_reports_current_rules_version():
     assert result.schemaVersion == "3.1"
 
 
-def test_control_mapping_covers_every_recommendation():
-    """
-    The frontend maps each recommendation to a NIST/ISO control (SCRUM-36). A
-    recommendation added here with no mapping would export as an unmapped measure,
-    so the two catalogs are held in step from the side that owns the ids.
-    """
-    root = Path(__file__).resolve().parents[2]
-    mapping = json.loads((root / "frontend" / "lib" / "control-mapping.json").read_text(encoding="utf-8"))
-    catalog = json.loads(
-        (root / "backend" / "app" / "scoring" / "mappings" / "v2.0.json").read_text(encoding="utf-8")
-    )
+CONTROL_MAPPING = Path(__file__).resolve().parents[2] / "frontend" / "lib" / "control-mapping.json"
 
-    produced = {item["id"] for item in catalog["recommendations"]}
+
+def test_control_mapping_covers_every_recommendation():
+    """The frontend's control mapping (SCRUM-36) must track the recommendation ids this side owns."""
+    mapping = json.loads(CONTROL_MAPPING.read_text(encoding="utf-8"))
+
+    produced = {item.id for item in get_mapping().recommendations}
     mapped = set(mapping["controls"])
     assert produced == mapped, {"unmapped": produced - mapped, "unknown": mapped - produced}
 
 
 def test_every_mapped_control_names_a_known_framework():
-    root = Path(__file__).resolve().parents[2]
-    mapping = json.loads((root / "frontend" / "lib" / "control-mapping.json").read_text(encoding="utf-8"))
+    mapping = json.loads(CONTROL_MAPPING.read_text(encoding="utf-8"))
     frameworks = set(mapping["frameworks"])
     for recommendation, controls in mapping["controls"].items():
         assert controls, recommendation
