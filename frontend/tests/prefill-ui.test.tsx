@@ -96,12 +96,11 @@ describe("drafting answers from the description", () => {
     expect((screen.getByLabelText(QUESTION_LABELS.purpose, { exact: false }) as HTMLSelectElement).value).toBe("ai");
   });
 
-  it("offers no drafts for a description nothing matches", () => {
+  it("quotes nothing for a description nothing matches", () => {
     render(<AssessmentWizard />);
     describeUseCase("We are still deciding what this project will involve and who runs it.");
-    // Only the quiet defaults remain, so every row is an inference, never a quotation.
-    const card = screen.queryByRole("heading", { name: /drafted from your description/i });
-    if (card) expect(card.closest(".card")!.querySelectorAll("mark").length).toBe(0);
+    // Only "Not sure" drafts remain, so every row is an inference, never a quotation.
+    expect(draftCard().querySelectorAll("mark").length).toBe(0);
   });
 });
 

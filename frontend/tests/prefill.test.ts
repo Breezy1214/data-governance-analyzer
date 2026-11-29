@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { suggestAnswers, type Suggestion } from "../lib/prefill";
 import corpus from "./fixtures/prefill-corpus.json";
-import scenarios from "./lib-demo-scenarios";
+import { DEMO_SCENARIOS as scenarios } from "../lib/demo-scenarios";
 
 /** Every question the questionnaire asks. subjectLocations arrived with SCRUM-33. */
 const FIELDS = [
@@ -120,9 +120,7 @@ describe("evidence", () => {
   });
 });
 
-/**
- * Every case ogunmefun reported on PR #27. Each one drafted a confidently wrong answer.
- */
+/** Each of these once drafted a confidently wrong answer. */
 describe("wording that reverses the meaning", () => {
   it("does not read 'nothing is retained' as retention", () => {
     expect(draftFor("Nothing is retained after the project.", "retainedArtifacts")?.value).toBe("no");
@@ -141,6 +139,11 @@ describe("wording that reverses the meaning", () => {
     const draft = draftFor("We do not use a vendor, and we will retain copies.", "retainedArtifacts");
     expect(draft?.value).toBe("yes");
     expect(draft?.strength).toBe("strong");
+  });
+
+  it("reads a later positive statement after a negated one", () => {
+    const text = "We do not keep copies of the raw file. The vendor keeps copies after the project ends.";
+    expect(draftFor(text, "retainedArtifacts")?.value).toBe("yes");
   });
 
   it("still reads plain positive wording", () => {
@@ -165,6 +168,17 @@ describe("where the people live, specifically", () => {
     for (const text of ["We must comply with GDPR.", "This falls under CCPA.", "HIPAA applies to us."]) {
       expect(draftFor(text, "subjectLocations")).toBeUndefined();
     }
+  });
+
+  it("reads a residence named after a vendor's location in the same place", () => {
+    const text = "Our vendor is based in California. All customers live in California too.";
+    expect(draftFor(text, "subjectLocations")?.value).toEqual(["california"]);
+  });
+
+  it("treats a regulation implied by a place or by patients as inferred, and a named one as stated", () => {
+    expect(draftFor("All customers live in California.", "regulations")?.strength).toBe("weak");
+    expect(draftFor("A clinic shares patient visit data.", "regulations")?.strength).toBe("weak");
+    expect(draftFor("We must comply with GDPR.", "regulations")?.strength).toBe("strong");
   });
 
   it("still reads a plainly stated residence", () => {

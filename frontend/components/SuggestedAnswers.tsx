@@ -10,7 +10,7 @@ import {
   type ChoiceField,
   type Purpose,
 } from "@/lib/assessment";
-import type { Evidence, PrefillField, Suggestion } from "@/lib/prefill";
+import { sentenceAround, type Evidence, type PrefillField, type Suggestion } from "@/lib/prefill";
 
 /**
  * Answers drafted from the description (SCRUM-32), offered for confirmation.
@@ -50,9 +50,7 @@ function EvidenceQuote({ description, evidence }: { description: string; evidenc
     return <p className="draft-evidence draft-inferred">Not stated — drafted from what the description leaves out.</p>;
   }
   // Widen to the surrounding sentence so the quote reads as language, not a fragment.
-  const start = Math.max(0, description.lastIndexOf(".", span.start) + 1);
-  const dot = description.indexOf(".", span.end);
-  const end = dot === -1 ? description.length : dot + 1;
+  const { start, end } = sentenceAround(description, span.start, span.end);
   const sentence = description.slice(start, end);
   const from = span.start - start;
   const to = span.end - start;
@@ -71,7 +69,7 @@ export function SuggestedAnswers({ description, suggestions, resolved, onAccept,
   description: string;
   suggestions: Suggestion[];
   /** Fields the person has already accepted or dismissed; those drop off the list. */
-  resolved: ReadonlySet<string>;
+  resolved: ReadonlySet<PrefillField>;
   onAccept: (suggestion: Suggestion) => void;
   onAcceptAll: (suggestions: Suggestion[]) => void;
   onDismiss: (field: PrefillField) => void;

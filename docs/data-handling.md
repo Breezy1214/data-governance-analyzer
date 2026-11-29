@@ -46,7 +46,7 @@ The register enforces the same rule: a database check rejects any saved answers 
 
 The description is **analysed in the browser** to draft questionnaire answers (SCRUM-32). It is still never uploaded.
 
-`frontend/lib/prefill.ts` runs keyword and pattern rules over the description and any imported document text and proposes an answer for each question, with the span of text it was drawn from and a strength of **stated** (the wording says it) or **inferred** (drafted from what the description leaves out). There is no model and no provider: the rules are plain regular expressions, so the same text always drafts the same answers and the output can be asserted against a fixture corpus.
+`frontend/lib/prefill.ts` runs keyword and pattern rules over the description and any imported document text and proposes answers where the text supports them, each with the span of text it was drawn from and a strength of **stated** (the wording says it) or **inferred** (a heuristic, or "Not sure" where the description says nothing). There is no model and no provider: the rules are plain regular expressions, so the same text always drafts the same answers and the output can be asserted against a fixture corpus.
 
 - **Nothing is sent.** Drafting makes no network request. The description and imported text stay in React state and the redacted `sessionStorage` draft, exactly as before; the API schema still rejects a `description` key.
 - **A draft is not an answer.** Suggestions are held in separate state from the questionnaire. Accepting one copies the value into the answers; until then the question is unanswered. An unconfirmed suggestion therefore cannot be scored, because it is never in the answers that get submitted.

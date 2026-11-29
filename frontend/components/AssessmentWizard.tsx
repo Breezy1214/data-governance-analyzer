@@ -196,7 +196,7 @@ export function AssessmentWizard({
   // only becomes an answer when the person accepts it, so an unconfirmed one cannot be
   // scored. `resolvedDrafts` holds the fields they have accepted or waved away.
   const [drafts, setDrafts] = useState<Suggestion[]>([]);
-  const [resolvedDrafts, setResolvedDrafts] = useState<ReadonlySet<string>>(new Set());
+  const [resolvedDrafts, setResolvedDrafts] = useState<ReadonlySet<PrefillField>>(new Set());
   const startOverButton = useRef<HTMLButtonElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const mainHeading = useRef<HTMLHeadingElement>(null);
@@ -298,9 +298,9 @@ export function AssessmentWizard({
     mainHeading.current?.focus();
   }, [step]);
 
-  const update = <K extends keyof DraftInput>(key: K, value: DraftInput[K]) => {
+  const updateAnswers = (patch: Partial<DraftInput>) => {
     cancelPendingWork();
-    setInput((current) => ({ ...current, [key]: value }));
+    setInput((current) => ({ ...current, ...patch }));
     if (result) {
       setResult(null);
       setMaxReached((current) => Math.min(current, 1));
@@ -308,6 +308,10 @@ export function AssessmentWizard({
     setSaved(undefined);
     setError(null);
     setReportError(null);
+  };
+
+  const update = <K extends keyof DraftInput>(key: K, value: DraftInput[K]) => {
+    updateAnswers({ [key]: value } as Partial<DraftInput>);
   };
 
   // `scored` lets assess move on with a result that isn't in state yet.
@@ -330,27 +334,13 @@ export function AssessmentWizard({
     setMaxReached((current) => Math.max(current, nextStep));
   };
 
-  const acceptDraft = (item: Suggestion) => {
-    update(item.field as keyof DraftInput, item.value as DraftInput[keyof DraftInput]);
-    setResolvedDrafts((current) => new Set(current).add(item.field));
+  const resolveDrafts = (fields: PrefillField[]) => {
+    setResolvedDrafts((current) => new Set([...current, ...fields]));
   };
 
   const acceptDrafts = (items: Suggestion[]) => {
-    cancelPendingWork();
-    setInput((current) => {
-      const next = { ...current };
-      for (const item of items) Object.assign(next, { [item.field]: item.value });
-      return next;
-    });
-    setResolvedDrafts((current) => {
-      const next = new Set(current);
-      for (const item of items) next.add(item.field);
-      return next;
-    });
-  };
-
-  const dismissDraft = (field: PrefillField) => {
-    setResolvedDrafts((current) => new Set(current).add(field));
+    updateAnswers(Object.fromEntries(items.map((item) => [item.field, item.value])));
+    resolveDrafts(items.map((item) => item.field));
   };
 
   const prefill: Prefill = (answers, label) => {
@@ -628,9 +618,9 @@ export function AssessmentWizard({
                 description={input.description}
                 suggestions={drafts}
                 resolved={resolvedDrafts}
-                onAccept={acceptDraft}
+                onAccept={(item) => acceptDrafts([item])}
                 onAcceptAll={acceptDrafts}
-                onDismiss={dismissDraft}
+                onDismiss={(field) => resolveDrafts([field])}
               />
 
               <div className="card">

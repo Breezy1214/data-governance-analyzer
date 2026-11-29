@@ -25,7 +25,7 @@ export type Suggestion = {
   /** An array for the multi-select questions, a single option key for the rest. */
   value: string | string[];
   strength: MatchStrength;
-  /** Empty when the suggestion comes from the absence of any signal; see INFERRED_*. */
+  /** Empty when the suggestion comes from the absence of any signal; see UNSURE_WHEN_UNSTATED. */
   evidence: Evidence[];
 };
 
@@ -51,27 +51,26 @@ const NEGATION = /\b(no|not|never|nothing|none|without|cannot|can't|won't|wont|d
  * A clause ends at punctuation or a conjunction, so a negation in one clause cannot
  * reach into the next: "we do not use a vendor, and we will retain copies" retains.
  */
-const CLAUSE_BREAK = /[.!?;:,]|\b(and|but|however|although|though|while|whereas)\b/gi;
+const CLAUSE_BREAK = /[.!?;:,]|\b(?:and|but|however|although|though|while|whereas)\b/i;
 
 /** Whether the words governing this match negate it. */
 function isNegated(text: string, start: number): boolean {
-  const window = text.slice(Math.max(0, start - 80), start);
-  CLAUSE_BREAK.lastIndex = 0;
-  let clauseStart = 0;
-  for (let hit = CLAUSE_BREAK.exec(window); hit; hit = CLAUSE_BREAK.exec(window)) {
-    clauseStart = hit.index + hit[0].length;
-  }
-  return NEGATION.test(window.slice(clauseStart));
+  const clause = text.slice(Math.max(0, start - 80), start).split(CLAUSE_BREAK).at(-1) ?? "";
+  return NEGATION.test(clause);
 }
 
-function firstMatch(text: string, patterns: RegExp[]): Evidence | null {
+/**
+ * The first occurrence of any pattern that is not negated and that `accept` allows.
+ * Every occurrence is tried, so "we do not keep copies of X; we keep copies of Y" still
+ * finds the second. A negated match is evidence of the opposite, not weaker evidence,
+ * so it is skipped rather than downgraded.
+ */
+function firstMatch(text: string, patterns: RegExp[], accept: (start: number) => boolean = () => true): Evidence | null {
   for (const pattern of patterns) {
-    // Rules are authored without /g so lastIndex cannot leak between calls.
-    const found = pattern.exec(text);
-    // A negated match is not weaker evidence, it is evidence of the opposite, so it is
-    // dropped rather than downgraded. Another rule may still match the same sentence.
-    if (found && !isNegated(text, found.index)) {
-      return { start: found.index, end: found.index + found[0].length, text: found[0] };
+    for (const found of text.matchAll(new RegExp(pattern.source, `${pattern.flags}g`))) {
+      if (!isNegated(text, found.index) && accept(found.index)) {
+        return { start: found.index, end: found.index + found[0].length, text: found[0] };
+      }
     }
   }
   return null;
@@ -86,14 +85,15 @@ function pickOne<V extends string>(text: string, rules: Rule<V>[]): { value: V; 
   return null;
 }
 
-/** Every rule that matches, for the questions that take more than one answer. */
+/** Every rule that matches, for the questions that take more than one answer. Strong if any match is. */
 function pickAll<V extends string>(text: string, rules: Rule<V>[]): { values: V[]; strength: MatchStrength; evidence: Evidence[] } {
   const values: V[] = [];
   const evidence: Evidence[] = [];
   let strength: MatchStrength = "weak";
   for (const rule of rules) {
+    if (values.includes(rule.value)) continue;
     const found = firstMatch(text, rule.patterns);
-    if (!found || values.includes(rule.value)) continue;
+    if (!found) continue;
     values.push(rule.value);
     evidence.push(found);
     if (rule.strength === "strong") strength = "strong";
@@ -183,11 +183,10 @@ const IDENTIFIER_PROTECTION_RULES: Rule<"notExchanged" | "cleartext" | "hashedTo
  */
 const RESIDENCE = /\b(live|lives|living|reside|resides|residing|residents?|based|located|customers?|consumers?|users?|members?|patients?|employees?|people|subjects?|individuals?|population)\b/i;
 
-/** The sentence around a match, used to ask what the place is being said about. */
-function sentenceAround(text: string, start: number): string {
-  const from = Math.max(0, text.lastIndexOf(".", start) + 1);
-  const dot = text.indexOf(".", start);
-  return text.slice(from, dot === -1 ? text.length : dot);
+/** The bounds of the sentence holding `start`..`end`, including its closing full stop. */
+export function sentenceAround(text: string, start: number, end = start): { start: number; end: number } {
+  const dot = text.indexOf(".", end);
+  return { start: text.lastIndexOf(".", start) + 1, end: dot === -1 ? text.length : dot + 1 };
 }
 
 /**
@@ -215,12 +214,16 @@ function suggestSubjectLocations(text: string): Suggestion | null {
   const values: SubjectLocation[] = [];
   const evidence: Evidence[] = [];
 
+  // The sentence has to be about people somewhere, not just mention a country.
+  const aboutResidents = (start: number) => {
+    if (describesAnOrganisation(text, start)) return false;
+    const sentence = sentenceAround(text, start);
+    return RESIDENCE.test(text.slice(sentence.start, sentence.end));
+  };
+
   for (const rule of SUBJECT_LOCATION_RULES) {
-    const found = firstMatch(text, rule.patterns);
+    const found = firstMatch(text, rule.patterns, aboutResidents);
     if (!found || values.includes(rule.value)) continue;
-    if (describesAnOrganisation(text, found.start)) continue;
-    // The sentence has to be about people somewhere, not just mention a country.
-    if (!RESIDENCE.test(sentenceAround(text, found.start))) continue;
     values.push(rule.value);
     evidence.push(found);
   }
@@ -229,10 +232,14 @@ function suggestSubjectLocations(text: string): Suggestion | null {
   return suggestion("subjectLocations", values, "strong", evidence);
 }
 
+/** Naming the law states it; naming patients or a place only suggests it, so those are weak. */
 const REGULATION_RULES: Rule<Regulation>[] = [
-  { value: "hipaa", strength: "strong", patterns: [/\b(hipaa|protected health information|\bphi\b|patient|clinic\w*|medical records?)\b/i] },
-  { value: "gdpr", strength: "strong", patterns: [/\b(gdpr|european union|\beu\b|\beea\b|europe\w*|united kingdom|\buk\b)\b/i] },
-  { value: "ccpa", strength: "strong", patterns: [/\b(ccpa|cpra|california)\b/i] },
+  { value: "hipaa", strength: "strong", patterns: [/\b(hipaa|protected health information|\bphi\b)\b/i] },
+  { value: "gdpr", strength: "strong", patterns: [/\b(uk )?gdpr\b/i] },
+  { value: "ccpa", strength: "strong", patterns: [/\b(ccpa|cpra)\b/i] },
+  { value: "hipaa", strength: "weak", patterns: [/\b(patients?|clinic\w*|medical records?)\b/i] },
+  { value: "gdpr", strength: "weak", patterns: [/\b(european union|\beu\b|\beea\b|europe\w*|united kingdom|\buk\b)\b/i] },
+  { value: "ccpa", strength: "weak", patterns: [/\bcalifornia\w*\b/i] },
 ];
 
 type YesNo = "yes" | "no";
@@ -282,10 +289,6 @@ const CONSISTENCY_RULES: Rule<YesNoUnsure>[] = [
  * "Not sure" is offered: it is an honest reading of silence and the person still has to
  * accept it. Questions with only yes and no get no draft at all, because there is no way
  * to say "unknown" in their answers and guessing one would invent a safeguard.
- *
- * This replaces an earlier set of quiet defaults that answered "no" to retention, reuse,
- * combination and small results whenever the description said nothing. A vague use case
- * came out looking low risk, and Accept all copied those guesses into the scored answers.
  */
 const UNSURE_WHEN_UNSTATED: PrefillField[] = [
   "custodyChange",
@@ -331,7 +334,7 @@ function softSet(out: Suggestion[], field: PrefillField, value: string, evidence
  * never overrides wording that stated the answer outright.
  */
 function applyCrossFieldRules(out: Suggestion[], text: string): void {
-  const valueOf = (field: PrefillField) => out.find((item) => item.field === field)?.value;
+  const draftOf = (field: PrefillField) => out.find((item) => item.field === field);
 
   // A clean room exists so that neither side takes custody of the other's records:
   // data goes in, only an answer comes out.
@@ -340,18 +343,15 @@ function applyCrossFieldRules(out: Suggestion[], text: string): void {
 
   // An overlap check returns the people two parties have in common, which can be very
   // few. The description almost never says so, but it is not safe to answer "no".
-  const purpose = valueOf("purpose");
-  if (purpose === "overlap") {
-    const evidence = out.find((item) => item.field === "purpose")?.evidence ?? [];
-    softSet(out, "smallResults", "notSure", evidence);
-  }
+  const purpose = draftOf("purpose");
+  if (purpose?.value !== "overlap") return;
+  softSet(out, "smallResults", "notSure", purpose.evidence);
 
   // Matching records across two organisations is exactly where identifier formats
   // disagree, and one side cannot vouch for the other's.
-  const participants = valueOf("participants");
-  if (purpose === "overlap" && participants !== undefined && participants !== "internal") {
-    const evidence = out.find((item) => item.field === "participants")?.evidence ?? [];
-    softSet(out, "identifierConsistency", "notSure", evidence);
+  const participants = draftOf("participants");
+  if (participants && participants.value !== "internal") {
+    softSet(out, "identifierConsistency", "notSure", participants.evidence);
   }
 }
 
@@ -362,8 +362,12 @@ export function suggestAnswers(source: string): Suggestion[] {
   const dataTypes = suggestDataTypes(text);
   if (dataTypes) out.push(dataTypes);
 
-  const purpose = pickOne(text, PURPOSE_RULES);
-  if (purpose) out.push(suggestion("purpose", purpose.value, purpose.strength, [purpose.evidence]));
+  const pushFirst = (field: PrefillField, rules: Rule<string>[]) => {
+    const hit = pickOne(text, rules);
+    if (hit) out.push(suggestion(field, hit.value, hit.strength, [hit.evidence]));
+  };
+
+  pushFirst("purpose", PURPOSE_RULES);
 
   const regulations = pickAll(text, REGULATION_RULES);
   if (regulations.values.length > 0) {
@@ -373,16 +377,10 @@ export function suggestAnswers(source: string): Suggestion[] {
   const locations = suggestSubjectLocations(text);
   if (locations) out.push(locations);
 
-  const participants = pickOne(text, PARTICIPANT_RULES);
-  if (participants) out.push(suggestion("participants", participants.value, participants.strength, [participants.evidence]));
-
-  const environment = pickOne(text, ENVIRONMENT_RULES);
-  if (environment) out.push(suggestion("environmentControl", environment.value, environment.strength, [environment.evidence]));
-
-  const protection = pickOne(text, IDENTIFIER_PROTECTION_RULES);
-  if (protection) out.push(suggestion("identifierProtection", protection.value, protection.strength, [protection.evidence]));
-
-  const simple: [PrefillField, Rule<string>[]][] = [
+  const singleAnswer: [PrefillField, Rule<string>[]][] = [
+    ["participants", PARTICIPANT_RULES],
+    ["environmentControl", ENVIRONMENT_RULES],
+    ["identifierProtection", IDENTIFIER_PROTECTION_RULES],
     ["custodyChange", CUSTODY_RULES],
     ["reusableKeys", REUSABLE_KEY_RULES],
     ["retainedArtifacts", RETAINED_RULES],
@@ -391,10 +389,7 @@ export function suggestAnswers(source: string): Suggestion[] {
     ["secondaryUse", SECONDARY_USE_RULES],
     ["identifierConsistency", CONSISTENCY_RULES],
   ];
-  for (const [field, rules] of simple) {
-    const hit = pickOne(text, rules);
-    if (hit) out.push(suggestion(field, hit.value, hit.strength, [hit.evidence]));
-  }
+  for (const [field, rules] of singleAnswer) pushFirst(field, rules);
 
   applyCrossFieldRules(out, text);
 
