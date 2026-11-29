@@ -373,8 +373,7 @@ textarea::placeholder { color: var(--muted); }
 .obligation-group + .obligation-group { margin-top: 26px; }
 .obligation-group > h4 { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
 
-/* Answers drafted from the description (SCRUM-32). Styled as a proposal, not a result:
-   nothing here has been applied to the questionnaire until the person accepts it. */
+/* Answers drafted from the description (SCRUM-32). */
 .drafts { margin-bottom: 18px; }
 .draft-list { list-style: none; display: grid; gap: 12px; margin: 14px 0 0; padding: 0; }
 .draft-list > li { padding: 14px 16px; border-radius: 10px; background: var(--paper); }

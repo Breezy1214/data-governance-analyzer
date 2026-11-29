@@ -1,49 +1,8 @@
 "use client";
 
-import {
-  CHOICE_QUESTIONS,
-  DATA_TYPE_LABELS,
-  PURPOSE_LABELS,
-  QUESTION_LABELS,
-  REGULATION_LABELS,
-  SUBJECT_LOCATION_LABELS,
-  type ChoiceField,
-  type Purpose,
-} from "@/lib/assessment";
+import { answerLabel, questionLabel } from "@/lib/assessment";
 import { sentenceAround, type Evidence, type PrefillField, type Suggestion } from "@/lib/prefill";
 
-/**
- * Answers drafted from the description (SCRUM-32), offered for confirmation.
- *
- * A draft is only ever a proposal: this component never writes an answer itself, it
- * calls onAccept and the wizard copies the value into the questionnaire. Nothing a
- * person has not accepted can reach the scoring API, because nothing unaccepted is
- * ever in the answers to begin with.
- */
-
-/** Every multi-answer question needs an entry, or its draft renders as raw option codes. */
-const MULTI_LABELS: Record<string, Record<string, string>> = {
-  dataTypes: DATA_TYPE_LABELS,
-  regulations: REGULATION_LABELS,
-  subjectLocations: SUBJECT_LOCATION_LABELS,
-};
-
-export function questionLabel(field: PrefillField): string {
-  if (field in QUESTION_LABELS) return QUESTION_LABELS[field as keyof typeof QUESTION_LABELS];
-  return CHOICE_QUESTIONS[field as ChoiceField].legend;
-}
-
-export function answerLabel(field: PrefillField, value: string | string[]): string {
-  if (Array.isArray(value)) {
-    const labels = MULTI_LABELS[field] ?? {};
-    return value.map((item) => labels[item] ?? item).join(", ");
-  }
-  if (field === "purpose") return PURPOSE_LABELS[value as Purpose] ?? value;
-  const options: Record<string, string> = CHOICE_QUESTIONS[field as ChoiceField]?.options ?? {};
-  return options[value] ?? value;
-}
-
-/** The sentence a draft came from, with the matched words marked. */
 function EvidenceQuote({ description, evidence }: { description: string; evidence: Evidence[] }) {
   const [span] = evidence;
   if (!span) {
@@ -65,6 +24,10 @@ function EvidenceQuote({ description, evidence }: { description: string; evidenc
   );
 }
 
+/**
+ * Never writes an answer itself: it calls onAccept and the wizard copies the value in.
+ * Nothing unaccepted is ever in the answers, so it cannot reach the scoring API.
+ */
 export function SuggestedAnswers({ description, suggestions, resolved, onAccept, onAcceptAll, onDismiss }: {
   description: string;
   suggestions: Suggestion[];

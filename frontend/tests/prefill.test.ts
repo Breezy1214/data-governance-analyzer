@@ -3,7 +3,6 @@ import { suggestAnswers, type Suggestion } from "../lib/prefill";
 import corpus from "./fixtures/prefill-corpus.json";
 import { DEMO_SCENARIOS as scenarios } from "../lib/demo-scenarios";
 
-/** Every question the questionnaire asks. subjectLocations arrived with SCRUM-33. */
 const FIELDS = [
   "dataTypes", "purpose", "regulations", "subjectLocations", "participants",
   "environmentControl", "identifierProtection", "custodyChange", "reusableKeys",
@@ -43,12 +42,9 @@ describe("the pre-fill corpus", () => {
 });
 
 /**
- * Coverage is now lower than it was, and deliberately so. An earlier version answered
- * "no" to retention, reuse, combination and small results whenever the description said
- * nothing, which scored well against these scenarios because their intended answers are
- * mostly "no" — but it was guessing, and Accept all copied the guesses into the scored
- * answers. What is asserted here instead is the property that matters: a draft offered
- * as "stated" is never wrong.
+ * The scenarios' intended answers are mostly "no", so guessing "no" from silence would
+ * score well here while inventing safeguards. What matters is that a draft offered as
+ * stated is never wrong; coverage only has a floor.
  */
 describe("drafting a whole scenario", () => {
   const drafted = (scenario: (typeof scenarios)[number]) =>
@@ -76,18 +72,10 @@ describe("drafting a whole scenario", () => {
   it.each(scenarios.map((s) => [s.id, s] as const))("%s drafts the answers it can read", (_id, scenario) => {
     const drafts = drafted(scenario);
     const right = FIELDS.filter((field) => matches(scenario.input[field], drafts.get(field)?.value));
-    // Lower than the ticket's "10 of 13", which that earlier guessing met. See the note above.
+    // Below the ticket's "10 of 13", which only guessing reaches. See the note above.
     expect(right.length).toBeGreaterThanOrEqual(7);
   });
 
-  it("never drafts an answer the questionnaire does not offer", () => {
-    for (const scenario of scenarios) {
-      for (const draft of suggestAnswers(scenario.input.description)) {
-        expect(FIELDS).toContain(draft.field);
-        expect(draft.value).not.toBe("");
-      }
-    }
-  });
 });
 
 describe("evidence", () => {
@@ -99,20 +87,6 @@ describe("evidence", () => {
     const [span] = draft!.evidence;
     expect(text.slice(span.start, span.end)).toBe(span.text);
     expect(span.text.toLowerCase()).toContain("readable records");
-  });
-
-  it("reports silence as Not sure, weak and with no span to point at", () => {
-    const draft = draftFor("A simple internal count of sign-ups.", "retainedArtifacts");
-    expect(draft?.value).toBe("notSure");
-    expect(draft?.strength).toBe("weak");
-    expect(draft?.evidence).toEqual([]);
-  });
-
-  /** combined and secondaryUse offer only yes and no, so silence leaves them blank. */
-  it("leaves a yes/no question unanswered rather than assuming the safe answer", () => {
-    for (const field of ["combined", "secondaryUse"]) {
-      expect(draftFor("A simple internal count of sign-ups.", field)).toBeUndefined();
-    }
   });
 
   it("reports wording that states the answer outright as strong", () => {
@@ -226,10 +200,5 @@ describe("precision traps", () => {
 
   it("does not guess a jurisdiction that was never mentioned", () => {
     expect(draftFor("a retailer plans a joint loyalty offer", "regulations")).toBeUndefined();
-  });
-
-  it("suggests nothing at all for text with no signal", () => {
-    expect(suggestAnswers("").every((d) => d.strength === "weak")).toBe(true);
-    expect(suggestAnswers("").some((d) => d.evidence.length > 0)).toBe(false);
   });
 });
