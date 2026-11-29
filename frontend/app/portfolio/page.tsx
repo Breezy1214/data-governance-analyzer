@@ -44,7 +44,7 @@ export default async function PortfolioPage({
         {data.workspaces.map((w) => (
           <Link
             key={w.id}
-            className="secondary"
+            className={data.selected?.id === w.id ? "primary" : "secondary"}
             aria-current={data.selected?.id === w.id ? "page" : undefined}
             href={`/portfolio?workspace=${encodeURIComponent(w.id)}`}
           >

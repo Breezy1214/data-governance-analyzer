@@ -151,9 +151,9 @@ it("bounds the SQL read deterministically and detects the extra row", async () =
 
 it("keeps owner lookup scoped and represents missing email explicitly", async () => {
   await asUser(reviewer);
-  const email = async (space: string, user: string) => (await db.query<{email: string | null}>(
-    "select register.portfolio_owner_email($1,$2) as email", [space,user],
-  )).rows[0].email;
+  const email = async (space: string, user: string) => (await db.query<{email: string}>(
+    "select email from register.portfolio_owner_emails($1) where owner_id=$2", [space,user],
+  )).rows[0]?.email ?? null;
   expect(await email(workspace, owner)).toBe("user-1@example.test");
   expect(await email(otherWorkspace, owner)).toBeNull();
   expect(await email(workspace, outsider)).toBeNull();
@@ -172,7 +172,7 @@ it("denies ordinary submitters, outsiders and revoked members even when they kno
   for (const user of [submitter, outsider]) {
     await asUser(user);
     expect((await rows()).rows).toEqual([]);
-    expect((await db.query<{email: string | null}>("select register.portfolio_owner_email($1,$2) as email", [workspace,owner])).rows[0].email).toBeNull();
+    expect((await db.query("select * from register.portfolio_owner_emails($1)", [workspace])).rows).toEqual([]);
   }
   await asUser(owner);
   await db.query("select register.set_review_member($1,$2,null)", [
@@ -187,6 +187,6 @@ it("does not allow browser roles to query the private portfolio", async () => {
   for (const role of ["anon", "authenticated"]) {
     await db.exec(`reset role; set role ${role};`);
     await expect(rows()).rejects.toThrow();
-    await expect(db.query("select register.portfolio_owner_email($1,$2)", [workspace,owner])).rejects.toThrow();
+    await expect(db.query("select * from register.portfolio_owner_emails($1)", [workspace])).rejects.toThrow();
   }
 });

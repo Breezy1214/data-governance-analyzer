@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { riskLevelText, riskScoreText } from "@/components/AssessmentResultView";
 import { STATUS_LABELS, assessmentPath } from "@/lib/register";
 import {
   EMPTY_FILTERS,
@@ -16,8 +17,7 @@ import {
 function Risk({ entry }: { entry: Pick<PortfolioVersion, "level" | "score"> }) {
   return (
     <span data-risk={entry.level.toLowerCase()} className="risk-label">
-      <span className="risk-icon" aria-hidden="true" />
-      {entry.level} · {entry.score}/100
+      {riskScoreText(entry.level, entry.score)}
     </span>
   );
 }
@@ -34,11 +34,15 @@ export function PortfolioDashboard({
     () => portfolioSummary(snapshot, filters),
     [snapshot, filters],
   );
-  const owners = [
-    ...new Map(
-      snapshot.versions.map((v) => [v.ownerId, portfolioOwner(v)]),
-    ).entries(),
-  ].sort((a, b) => a[1].localeCompare(b[1]));
+  const owners = useMemo(
+    () =>
+      [
+        ...new Map(
+          snapshot.versions.map((v) => [v.ownerId, portfolioOwner(v)]),
+        ).entries(),
+      ].sort((a, b) => a[1].localeCompare(b[1])),
+    [snapshot],
+  );
   if (snapshot.limitExceeded) {
     return (
       <section className="card" aria-labelledby="portfolio-limit">
@@ -152,10 +156,7 @@ export function PortfolioDashboard({
       <section className="portfolio-counts" aria-label="Risk counts">
         {RISK_LEVELS.map((level) => (
           <div className="card" data-risk={level.toLowerCase()} key={level}>
-            <h2 className="risk-label">
-              <span className="risk-icon" aria-hidden="true" />
-              {level} risk
-            </h2>
+            <h2 className="risk-label">{riskLevelText(level)}</h2>
             <strong className="portfolio-count">{summary.risks[level]}</strong>
             <span> assessments</span>
           </div>

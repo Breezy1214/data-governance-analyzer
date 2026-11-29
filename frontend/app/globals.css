@@ -542,13 +542,11 @@ footer { display: flex; justify-content: space-between; align-items: center; gap
   :is(.primary, .secondary, .destructive)[aria-busy="true"]::before, .skeleton { animation: none; }
 }
 
-/* Portfolio shares the assessment risk shapes and light/dark color tokens. */
 .portfolio { min-width: 0; }
 .portfolio-workspaces { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
-.portfolio-workspaces [aria-current="page"] { outline: 2px solid var(--brand); outline-offset: 2px; }
 .portfolio-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .portfolio-filters label { display: grid; gap: 8px; font-weight: 600; }
-.portfolio-filters select, .portfolio-filters input { width: 100%; min-width: 0; padding: 10px; border: 1px solid var(--control-line); border-radius: 8px; color: var(--ink); background: var(--surface); font: inherit; }
+.portfolio-filters input { min-height: 48px; padding: 0 14px; }
 .portfolio-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .portfolio-counts h2 { font-size: 16px; }
 .portfolio-count { font-size: 36px; display: inline-block; margin-top: 8px; }
@@ -571,7 +569,3 @@ footer { display: flex; justify-content: space-between; align-items: center; gap
 @media (max-width: 440px) {
   .portfolio-filters, .portfolio-counts { grid-template-columns: 1fr; }
 }
-.portfolio .risk-icon { display: inline-block; flex-shrink: 0; width: 12px; height: 12px; background: currentColor; }
-.portfolio [data-risk="low"] .risk-icon { border-radius: 50%; }
-.portfolio [data-risk="medium"] .risk-icon { transform: rotate(45deg); width: 10px; height: 10px; margin: 1px; }
-.portfolio [data-risk="high"] .risk-icon { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
