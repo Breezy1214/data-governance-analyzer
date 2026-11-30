@@ -6,7 +6,7 @@ A guided, plain-language assessment for identifying privacy and governance risks
 
 - `frontend/` — Next.js App Router, React, TypeScript, and Tailwind CSS; collects answers and renders backend results
 - `backend/` — FastAPI service and the single source of truth for assessment scoring
-- `docs/` — the [scoring rubric](docs/risk-scoring-rubric-v2.0.md), [legal obligations](docs/legal-obligations-v1.0.md) and [data handling and retention](docs/data-handling.md)
+- `docs/` — the [scoring rubric](docs/risk-scoring-rubric-v2.0.md), [legal obligations](docs/legal-obligations-v1.0.md), [data handling and retention](docs/data-handling.md), [deployment and rollback](docs/deployment.md) and the [Sprint Review script](docs/sprint-review.md)
 - `.github/workflows/ci.yml` — frontend and backend quality gates
 
 ## Local development
@@ -77,7 +77,8 @@ cd backend
 ## Deployment
 
 Deploy `frontend/` and `backend/` separately over HTTPS, set the variables from each `.env.example`,
-and point `API_BASE_URL` at the backend. Do not commit credentials or production-sensitive data.
+and point `API_BASE_URL` at the backend. Do not commit credentials or production-sensitive data. The hosts, promotion
+steps, environment variables, migrations and rollback are in [deployment](docs/deployment.md).
 
 ### Hardening
 
