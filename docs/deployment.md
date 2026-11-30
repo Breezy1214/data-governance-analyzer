@@ -25,14 +25,7 @@ The fork is `Breezy1214/data-governance-analyzer`. The team repository is `bsu-c
 
    Here `team` is the team repository's remote and `fork` is the fork's remote.
 4. The push starts two deploys. Vercel builds `frontend/` (`npm ci`, then `npm run build`) and Render builds `backend/` (`pip install .`). Render only switches traffic once `GET /health` succeeds.
-5. Check that **both** deploys are on the commit you pushed. Vercel and Render are separate, so one can fail or be skipped while the other succeeds. Look at the commit in the Vercel project's Deployments list and in the Render service's Events list, or run:
-
-   ```bash
-   git rev-parse main
-   curl -s https://data-governance-readiness-api.onrender.com/health
-   ```
-
-   If Vercel didn't start a build for the push, redeploy the latest `main` commit from the Vercel dashboard.
+5. Check that **both** deploys are on the commit you pushed (`git rev-parse --short main`). Vercel and Render are separate, so one can fail or be skipped while the other succeeds. The API's `/health` and `/version` don't report a commit, so compare it with the commit shown in the Vercel project's Deployments list and in the Render service's Events list. If Vercel didn't start a build for the push, redeploy the latest `main` commit from the Vercel dashboard.
 6. Run the smoke test below.
 
 ## Environment variables
@@ -74,7 +67,7 @@ Follow "Sign-up and password reset" in the README: the Site URL, custom SMTP, bo
 
 Supabase doesn't apply migrations on deploy. Someone applies each new file in `supabase/migrations/` to the project by hand, in filename order, before promoting code that needs it. Use the Supabase CLI (`supabase db push` against the linked project) or paste the file into the dashboard's SQL editor. Either way, it should end up in the project's migration history under the same version.
 
-All six migrations in this repository are applied, through `20261127090000_portfolio_versions`. To check, compare the project's migration list (Database → Migrations, or `supabase migration list`) with `ls supabase/migrations`.
+As of 30 November 2026, all six migrations in this repository are applied, through `20261127090000_portfolio_versions`. To check, compare the project's migration list (Database → Migrations, or `supabase migration list`) with `ls supabase/migrations`.
 
 Before applying a new migration:
 
@@ -119,8 +112,8 @@ If a migration itself is wrong:
 
 Signed out, at `/demo`:
 
-1. Open each sample. The clinic should score **High (86)**, the retailer **Medium (54)**, and the newsletter dashboard **Low (14)**.
-2. On Recommendations, choose **Apply best plan**. The simulated score should be 32 for the clinic and 34 for the retailer. The dashboard has nothing to apply.
+1. Score each sample. Each should land on the level and score in the [sample table](sprint-review.md#sample-assessment).
+2. On Recommendations, choose **Apply best plan** and compare the simulated score with the same table.
 3. Choose **Download report (PDF)** and open the file.
 4. Check the browser console for errors.
 

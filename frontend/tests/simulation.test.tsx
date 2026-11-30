@@ -10,6 +10,7 @@ import {
   SIMULATIONS_ENDPOINT, answerChange, isSimulation, outcomeFor, planLimit, pointsRemoved, requestSimulation,
   simulatedPlan, simulationMatches, type Simulation,
 } from "../lib/simulation";
+import { json, stubFetch } from "./assessment-fixture";
 import { expectNoViolations } from "./axe";
 import recorded from "./fixtures/demo-responses.json";
 
@@ -20,10 +21,10 @@ vi.mock("../lib/report", async (original) => ({
 }));
 
 // Recorded from the backend; backend/tests/test_safeguards.py keeps it equal to the current rules.
-const clinic = recorded["clinic-ai-vendor"];
-const result = clinic.result as AssessmentResult;
-const simulation = clinic.simulation as Simulation;
-const input = DEMO_SCENARIOS.find((item) => item.id === "clinic-ai-vendor")!.input;
+const CLINIC = "clinic-ai-vendor";
+const result = recorded[CLINIC].result as AssessmentResult;
+const simulation = recorded[CLINIC].simulation as Simulation;
+const input = DEMO_SCENARIOS.find((item) => item.id === CLINIC)!.input;
 const ids = (...names: string[]) => new Set(names);
 
 /** A capped case: 106 raw points shown as 100, so a safeguard can remove fewer points alone than with others. */
@@ -40,18 +41,6 @@ const capped: Simulation = {
   ],
   plan: { applied: ["A", "B"], score: 88, level: "HIGH" },
 };
-
-function stubFetch(routes: Record<string, () => Response>) {
-  const fetchMock = vi.fn<typeof fetch>(async (url) => {
-    const route = routes[String(url)];
-    if (!route) throw new Error(`unexpected request to ${String(url)}`);
-    return route();
-  });
-  vi.stubGlobal("fetch", fetchMock);
-  return fetchMock;
-}
-
-const json = (body: unknown, status = 200) => () => new Response(JSON.stringify(body), { status });
 
 afterEach(() => {
   cleanup();

@@ -386,6 +386,102 @@
    }
   }
  },
+ "internal-sales-dashboard": {
+  "result": {
+   "obligationsVersion": "1.0",
+   "obligationsCheckedOn": "2026-11-21",
+   "obligationsDisclaimer": "Guidance only, not legal advice. Whether an obligation applies depends on facts this tool does not collect, including your role, scale, and contracts. Confirm with your privacy or legal team.",
+   "requiredObligations": [],
+   "recommendedObligations": [],
+   "mappingVersion": "2.0",
+   "mappingApprovalStatus": "approved",
+   "sourcesCheckedOn": "2026-11-04",
+   "recommendations": [
+    {
+     "id": "RESTRICT_ACCESS",
+     "priority": 1,
+     "title": "Restrict and review access",
+     "action": "Limit access to named roles and review permissions regularly.",
+     "rationale": "Named ownership and periodic review reduce unnecessary exposure throughout the approved use.",
+     "basedOn": [],
+     "references": []
+    },
+    {
+     "id": "MINIMIZE_FIELDS",
+     "priority": 2,
+     "title": "Minimize the data",
+     "action": "Collect and share only the fields required for the approved purpose.",
+     "rationale": "Using fewer fields reduces the impact of every identified data-sensitivity and purpose risk.",
+     "basedOn": [
+      "Direct personal identifiers",
+      "Intended use: Internal analytics"
+     ],
+     "references": []
+    },
+    {
+     "id": "SET_LIFECYCLE_RESPONSIBILITIES",
+     "priority": 3,
+     "title": "Set lifecycle responsibilities",
+     "action": "Set retention, deletion, and incident-response responsibilities before launch.",
+     "rationale": "A defined lifecycle limits how long risk persists and makes ownership clear if an incident occurs.",
+     "basedOn": [],
+     "references": []
+    },
+    {
+     "id": "RECORD_THE_DECISION",
+     "priority": 4,
+     "title": "Record the decision",
+     "action": "Record the approved purpose, data owner, and control evidence in the governance register.",
+     "rationale": "A reviewable record connects the approved use and its safeguards to the risks identified in this assessment. Contracts and paperwork support this, but where possible the rules should also be built into the system.",
+     "basedOn": [],
+     "references": []
+    }
+   ],
+   "schemaVersion": "3.1",
+   "rulesVersion": "2.0",
+   "score": 14,
+   "level": "LOW",
+   "guidance": "Standard safeguards and an accountable owner are likely sufficient.",
+   "factors": [
+    {
+     "ruleId": "DATA_SENSITIVITY_DIRECT",
+     "category": "data_sensitivity",
+     "label": "Direct personal identifiers",
+     "points": 12
+    },
+    {
+     "ruleId": "PURPOSE_ANALYTICS",
+     "category": "purpose",
+     "label": "Intended use: Internal analytics",
+     "points": 2
+    }
+   ],
+   "maxFactorPoints": 24,
+   "limitations": [],
+   "assessedAt": "2026-11-16T10:00:00+00:00",
+   "apiVersion": "0.1.0"
+  },
+  "simulation": {
+   "rulesVersion": "2.0",
+   "mappingVersion": "2.0",
+   "assessed": {
+    "score": 14,
+    "level": "LOW"
+   },
+   "safeguards": [],
+   "outcomes": [
+    {
+     "score": 14,
+     "level": "LOW"
+    }
+   ],
+   "plan": {
+    "score": 14,
+    "level": "LOW",
+    "applied": []
+   }
+  }
+ },
  "retail-card-partner": {
   "result": {
    "obligationsVersion": "1.0",
@@ -629,102 +725,6 @@
      "VERIFY_RULE_ENFORCEMENT",
      "SET_MINIMUM_MATCH_COUNT"
     ]
-   }
-  }
- },
- "internal-sales-dashboard": {
-  "result": {
-   "obligationsVersion": "1.0",
-   "obligationsCheckedOn": "2026-11-21",
-   "obligationsDisclaimer": "Guidance only, not legal advice. Whether an obligation applies depends on facts this tool does not collect, including your role, scale, and contracts. Confirm with your privacy or legal team.",
-   "requiredObligations": [],
-   "recommendedObligations": [],
-   "mappingVersion": "2.0",
-   "mappingApprovalStatus": "approved",
-   "sourcesCheckedOn": "2026-11-04",
-   "recommendations": [
-    {
-     "id": "RESTRICT_ACCESS",
-     "priority": 1,
-     "title": "Restrict and review access",
-     "action": "Limit access to named roles and review permissions regularly.",
-     "rationale": "Named ownership and periodic review reduce unnecessary exposure throughout the approved use.",
-     "basedOn": [],
-     "references": []
-    },
-    {
-     "id": "MINIMIZE_FIELDS",
-     "priority": 2,
-     "title": "Minimize the data",
-     "action": "Collect and share only the fields required for the approved purpose.",
-     "rationale": "Using fewer fields reduces the impact of every identified data-sensitivity and purpose risk.",
-     "basedOn": [
-      "Direct personal identifiers",
-      "Intended use: Internal analytics"
-     ],
-     "references": []
-    },
-    {
-     "id": "SET_LIFECYCLE_RESPONSIBILITIES",
-     "priority": 3,
-     "title": "Set lifecycle responsibilities",
-     "action": "Set retention, deletion, and incident-response responsibilities before launch.",
-     "rationale": "A defined lifecycle limits how long risk persists and makes ownership clear if an incident occurs.",
-     "basedOn": [],
-     "references": []
-    },
-    {
-     "id": "RECORD_THE_DECISION",
-     "priority": 4,
-     "title": "Record the decision",
-     "action": "Record the approved purpose, data owner, and control evidence in the governance register.",
-     "rationale": "A reviewable record connects the approved use and its safeguards to the risks identified in this assessment. Contracts and paperwork support this, but where possible the rules should also be built into the system.",
-     "basedOn": [],
-     "references": []
-    }
-   ],
-   "schemaVersion": "3.1",
-   "rulesVersion": "2.0",
-   "score": 14,
-   "level": "LOW",
-   "guidance": "Standard safeguards and an accountable owner are likely sufficient.",
-   "factors": [
-    {
-     "ruleId": "DATA_SENSITIVITY_DIRECT",
-     "category": "data_sensitivity",
-     "label": "Direct personal identifiers",
-     "points": 12
-    },
-    {
-     "ruleId": "PURPOSE_ANALYTICS",
-     "category": "purpose",
-     "label": "Intended use: Internal analytics",
-     "points": 2
-    }
-   ],
-   "maxFactorPoints": 24,
-   "limitations": [],
-   "assessedAt": "2026-11-16T10:00:00+00:00",
-   "apiVersion": "0.1.0"
-  },
-  "simulation": {
-   "rulesVersion": "2.0",
-   "mappingVersion": "2.0",
-   "assessed": {
-    "score": 14,
-    "level": "LOW"
-   },
-   "safeguards": [],
-   "outcomes": [
-    {
-     "score": 14,
-     "level": "LOW"
-    }
-   ],
-   "plan": {
-    "score": 14,
-    "level": "LOW",
-    "applied": []
    }
   }
  }

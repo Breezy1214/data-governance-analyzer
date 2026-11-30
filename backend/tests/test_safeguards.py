@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -159,18 +160,37 @@ def test_simulations_reject_invalid_answers(client):
     assert response.json()["fields"] == ["custodyChange"]
 
 
-RECORDED = json.loads(
-    (Path(__file__).resolve().parents[2] / "frontend" / "tests" / "fixtures" / "demo-responses.json").read_text()
-)
+RECORDED_PATH = Path(__file__).resolve().parents[2] / "frontend" / "tests" / "fixtures" / "demo-responses.json"
+STAMPED = {"assessedAt", "apiVersion"}
+
+
+def recording(scenario):
+    request = AssessmentRequest(**SCENARIOS[scenario])
+    return {"result": score_assessment(request).model_dump(mode="json"),
+            "simulation": simulate(request).model_dump(mode="json")}
+
+
+def unstamped(result):
+    return {key: value for key, value in result.items() if key not in STAMPED}
 
 
 @pytest.mark.parametrize("scenario", sorted(SCENARIOS))
 def test_frontend_fixture_matches_the_backend(scenario):
-    """The frontend tests use recorded responses for each sample; this keeps them equal to what the rules produce."""
-    request = AssessmentRequest(**SCENARIOS[scenario])
-    recorded = RECORDED[scenario]
-    assert recorded["simulation"] == simulate(request).model_dump(mode="json")
-    scored = score_assessment(request).model_dump(mode="json")
-    stamped = {"assessedAt", "apiVersion"}
-    assert {key: value for key, value in recorded["result"].items() if key not in stamped} == {
-        key: value for key, value in scored.items() if key not in stamped}
+    """The frontend tests use recorded responses for each sample; this keeps them equal to what the rules produce.
+
+    After a deliberate rules change, rewrite the recording with `RECORD_FIXTURES=1 pytest -k record_frontend_fixture`.
+    """
+    recorded = json.loads(RECORDED_PATH.read_text())[scenario]
+    current = recording(scenario)
+    assert recorded["simulation"] == current["simulation"]
+    assert unstamped(recorded["result"]) == unstamped(current["result"])
+
+
+@pytest.mark.skipif(not os.getenv("RECORD_FIXTURES"), reason="set RECORD_FIXTURES=1 to rewrite the frontend fixture")
+def test_record_frontend_fixture():
+    previous = json.loads(RECORDED_PATH.read_text())
+    stamps = {key: previous["clinic-ai-vendor"]["result"][key] for key in STAMPED}
+    fixture = {scenario: recording(scenario) for scenario in sorted(SCENARIOS)}
+    for entry in fixture.values():
+        entry["result"].update(stamps)
+    RECORDED_PATH.write_text(json.dumps(fixture, indent=1, ensure_ascii=False) + "\n")

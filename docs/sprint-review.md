@@ -5,14 +5,14 @@ A walkthrough of the whole journey, signed out, at https://data-governance-analy
 ## Before the review
 
 - Check that the frontend and API are on the same commit, using step 5 of [deployment](deployment.md#how-a-change-reaches-the-demo). Then run the smoke test.
-- Wake the API about five minutes before you start. The free host sleeps when idle, and the first request can take up to a minute. Open `/demo` and score any sample once.
+- Wake the API ([why](deployment.md#observability)) about five minutes before you start: open `/demo` and score any sample once.
 - Open three tabs on `/demo`. You'll use the first for the walkthrough. Have the retailer and the newsletter dashboard already scored in the other two, so the contrast at the end takes seconds.
 - Download one clinic report beforehand. If the live download fails on the day, you can show that file instead.
 - Set the browser zoom so the steps on the left and the summary cards both fit on screen.
 
 ## Sample assessment
 
-The walkthrough uses the clinic sample. All three samples are scored by the same rules as a signed-in assessment, and `backend/tests/test_demo.py` checks each one still lands where this table says.
+The walkthrough uses the clinic sample. All three samples are scored by the same rules as a signed-in assessment. The scores come from `frontend/lib/demo-scenarios.json` and the plans from `frontend/tests/fixtures/demo-responses.json`, and the backend tests fail if the rules stop producing them. Update this table if either file changes.
 
 | Sample | Level and score | Best plan in the what-if simulator |
 | --- | --- | --- |
@@ -79,11 +79,11 @@ Point to the note at the top: nothing entered here is saved.
 - **No live connection to partner systems.** The assessment is based on the answers given about a plan. It doesn't connect to a partner's matching service, clean room or data platform, and it doesn't inspect data or check that the safeguards described are actually in place.
 - **Jurisdictions are limited.** Obligations cover the EU or EEA, the United Kingdom, California and other US states, as listed in [legal obligations v1.0](legal-obligations-v1.0.md). "Somewhere else" matches no jurisdiction's obligations, which doesn't mean none apply.
 - **Stretch features weren't built.** Branching question packs for more types of use case (SCRUM-39) are out of scope for this release. So is any rule set beyond the published rubric v2.0.
-- **Hosting is demo-grade.** The API runs on a free plan that sleeps when idle. Sign-up and password-reset emails depend on the custom email provider set up in Supabase.
+- **Hosting is demo-grade.** The API runs on a free plan with [cold starts](deployment.md#observability). Sign-up and password-reset emails depend on the custom email provider set up in Supabase.
 
 ## Follow-up work
 
 - Independent usability testing with SUS scores (SCRUM-37).
 - Branching question packs (SCRUM-39).
-- Add a browser end-to-end run against the deployed site, separate from the default CI job. Today the journey is covered in jsdom by `frontend/tests/journey.test.tsx`, using responses recorded from the scoring rules, and the deployed site is checked by hand.
-- Add a check that alerts when the frontend and API are deployed from different commits.
+- Add a browser end-to-end run against the deployed site, separate from the default CI job. Today the deployed site is checked by hand.
+- Report the deployed commit from the API's `/version`, so a check can alert when the frontend and API are on different commits.
