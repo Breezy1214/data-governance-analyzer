@@ -159,15 +159,18 @@ def test_simulations_reject_invalid_answers(client):
     assert response.json()["fields"] == ["custodyChange"]
 
 
-def test_frontend_fixture_matches_the_backend():
-    """The frontend tests use a recorded simulation; this keeps it equal to what the rules produce."""
-    fixture = json.loads(
-        (Path(__file__).resolve().parents[2] / "frontend" / "tests" / "fixtures" / "clinic-simulation.json").read_text()
-    )
-    request = AssessmentRequest(**SCENARIOS[fixture["scenario"]])
-    assert fixture["simulation"] == simulate(request).model_dump(mode="json")
+RECORDED = json.loads(
+    (Path(__file__).resolve().parents[2] / "frontend" / "tests" / "fixtures" / "demo-responses.json").read_text()
+)
+
+
+@pytest.mark.parametrize("scenario", sorted(SCENARIOS))
+def test_frontend_fixture_matches_the_backend(scenario):
+    """The frontend tests use recorded responses for each sample; this keeps them equal to what the rules produce."""
+    request = AssessmentRequest(**SCENARIOS[scenario])
+    recorded = RECORDED[scenario]
+    assert recorded["simulation"] == simulate(request).model_dump(mode="json")
     scored = score_assessment(request).model_dump(mode="json")
-    for key in ("score", "level", "factors", "recommendations", "rulesVersion", "mappingVersion",
-                "schemaVersion", "obligationsVersion", "obligationsCheckedOn", "obligationsDisclaimer",
-                "requiredObligations", "recommendedObligations"):
-        assert fixture["result"][key] == scored[key], key
+    stamped = {"assessedAt", "apiVersion"}
+    assert {key: value for key, value in recorded["result"].items() if key not in stamped} == {
+        key: value for key, value in scored.items() if key not in stamped}
