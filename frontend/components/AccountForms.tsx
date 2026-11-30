@@ -92,8 +92,8 @@ export function SignupForm() {
 
   if (sentTo) {
     return <CheckYourEmail>
-      A link to activate your account has been sent to {sentTo}. If it doesn&apos;t arrive within a few minutes,
-      check your spam folder or sign up again. If you already have an account, you can sign in.
+      We sent an activation link to {sentTo}. If it doesn&apos;t arrive, check your spam folder, or sign in if you
+      already have an account.
     </CheckYourEmail>;
   }
   return <AuthShell title="Create an account">
@@ -118,7 +118,7 @@ export function ForgotPasswordForm({ expired = false }: { expired?: boolean }) {
 
   if (sent) {
     return <CheckYourEmail>
-      If an account exists for that address, a link to reset the password has been sent.
+      If that address has an account, we sent it a reset link.
     </CheckYourEmail>;
   }
   return <AuthShell title="Reset your password">

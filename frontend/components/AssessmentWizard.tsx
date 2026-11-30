@@ -31,12 +31,13 @@ import {
   validateDescription,
   validateQuestions,
 } from "@/lib/assessment";
-import { downloadAssessmentReport } from "@/lib/report";
+import { REPORT_FAILED, downloadAssessmentReport } from "@/lib/report";
 import { assessmentPath } from "@/lib/register";
 import {
   ACCEPTED_FILE_TYPES,
   ACCEPTED_LABEL,
   DocumentImportError,
+  FILE_UNREADABLE,
   extractDocumentText,
 } from "@/lib/document-import";
 import { SuggestedAnswers } from "@/components/SuggestedAnswers";
@@ -60,10 +61,10 @@ const STEPS: { label: string; icon: IconName }[] = [
 ];
 const IDLE_MINUTES = IDLE_TIMEOUT_MS / 60_000;
 const ASSESSMENT_ERRORS: Record<number, string> = {
-  422: "The assessment service could not accept these answers. Review them and try again.",
-  429: "Too many assessments were requested in the last minute. Wait a minute, then try again.",
+  422: "The assessment service could not accept these answers. Check them and try again.",
+  429: "Too many assessments in the last minute. Wait a minute, then try again.",
 };
-const ASSESSMENT_UNAVAILABLE = "The assessment service is unavailable. Your answers are still in this tab—please try again.";
+const ASSESSMENT_UNAVAILABLE = "The assessment service is unavailable. Try again.";
 const DRAFT_SAVE_DELAY_MS = 400;
 
 /** A checkbox, or a radio when given a group name. The native input supplies the keyboard and screen-reader behaviour. */
@@ -395,7 +396,7 @@ export function AssessmentWizard({
       await downloadAssessmentReport(answers, result, simulated, controller.signal);
     } catch {
       if (controller.signal.aborted || pendingReport.current !== controller) return;
-      setReportError("The report could not be generated. Your assessment is still here—please try again.");
+      setReportError(REPORT_FAILED);
     } finally {
       if (pendingReport.current === controller) {
         pendingReport.current = null;
@@ -421,7 +422,7 @@ export function AssessmentWizard({
       setImportStatus({
         kind: "notice",
         message: imported.redacted
-          ? `${summary} Personal or confidential details were replaced with placeholders such as [name]. Check that it still reads clearly.`
+          ? `${summary} Personal details were replaced with placeholders such as [name].`
           : summary,
       });
     } catch (failure) {
@@ -430,7 +431,7 @@ export function AssessmentWizard({
         kind: "error",
         message: failure instanceof DocumentImportError
           ? failure.message
-          : "That file could not be read. Try another, or type the description instead.",
+          : FILE_UNREADABLE,
       });
     } finally {
       if (pendingImport.current === controller) {
@@ -447,7 +448,7 @@ export function AssessmentWizard({
     [step, error, input.description],
   );
   const saveStatus = saved === null
-    ? <div className="error" role="alert"><span>This result couldn’t be saved to My assessments. Your answers are still here.</span>
+    ? <div className="error" role="alert"><span>This result couldn’t be saved.</span>
         <button className="secondary" type="button" disabled={loading} aria-busy={loading} onClick={assess}>{loading ? "Saving…" : "Try saving again"}</button></div>
     : saved && <p className="save-note" role="status">
         Saved to <Link href={assessmentPath(saved.assessmentId, saved.version)}>My assessments</Link> as version {saved.version}.
@@ -511,16 +512,6 @@ export function AssessmentWizard({
 
         <header className="page-header">
           <h1>Readiness Assessment</h1>
-          {result && (
-            <div className="header-chips">
-              <span className="chip">Rubric v{result.rulesVersion} · {result.mappingApprovalStatus === "approved" ? "approved" : "approval pending"}</span>
-              {step === 3 && (
-                <button className="secondary" type="button" disabled={downloading} aria-busy={downloading} onClick={download}>
-                  {downloading ? "Preparing report…" : "Download report (PDF)"}
-                </button>
-              )}
-            </div>
-          )}
         </header>
 
         <section className="workspace" id="assessment">
@@ -552,7 +543,7 @@ export function AssessmentWizard({
                     placeholder="For example: We want to compare our customer database with a partner’s records to understand which customers we share."
                   />
                 </label>
-                <div className="field-meta" id="description-help"><span>Describe the kinds of data, not actual records. Names, contact details, birth dates, ID numbers, and passwords are not accepted.</span><span>{input.description.length} / {DESCRIPTION_MAX_LENGTH.toLocaleString("en-US")}</span></div>
+                <div className="field-meta" id="description-help"><span>Describe kinds of data, not real names, contact details or ID numbers.</span><span>{input.description.length} / {DESCRIPTION_MAX_LENGTH.toLocaleString("en-US")}</span></div>
                 {error && <p className="error" id="description-error" role="alert">{error}</p>}
                 {offerRedaction && (
                   <div className="actions">
@@ -613,7 +604,7 @@ export function AssessmentWizard({
           {step === 1 && (
             <div className="step-panel">
               <h2 ref={mainHeading} tabIndex={-1}>How will the data be handled?</h2>
-              {sample && <p className="sample-note">Started from the sample “{sample}”. Change any answer, then select Assess risk.</p>}
+              {sample && <p className="sample-note">Sample: {sample}</p>}
 
               <SuggestedAnswers
                 description={input.description}
@@ -628,7 +619,6 @@ export function AssessmentWizard({
                 <h3 className="card-title">The data</h3>
                 <fieldset className="question-block">
                   <legend>{QUESTION_LABELS.dataTypes}</legend>
-                  <p>Select every type that applies.</p>
                   <div className="choice-grid">
                     {(Object.entries(DATA_TYPE_LABELS) as [DataType, string][]).map(([key, label]) => (
                       <Choice key={key} selected={input.dataTypes.includes(key)} onClick={() => update("dataTypes", input.dataTypes.includes(key) ? input.dataTypes.filter((item) => item !== key) : [...input.dataTypes, key])}>{label}</Choice>
@@ -656,7 +646,6 @@ export function AssessmentWizard({
                 <h3 className="card-title">Rules and readiness</h3>
                 <fieldset className="question-block">
                   <legend>{QUESTION_LABELS.regulations}</legend>
-                  <p>Select every one that may apply. This adds specialist-review notes and does not change the score.</p>
                   <div className="choice-grid">
                     {(Object.entries(REGULATION_LABELS) as [Regulation, string][]).map(([key, label]) => (
                       <Choice key={key} selected={input.regulations.includes(key)} onClick={() => update("regulations", toggleRegulation(input.regulations, key))}>{label}</Choice>
@@ -665,7 +654,6 @@ export function AssessmentWizard({
                 </fieldset>
                 <fieldset className="question-block">
                   <legend>{QUESTION_LABELS.subjectLocations}</legend>
-                  <p>Select every place that applies.</p>
                   <div className="choice-grid">
                     {(Object.entries(SUBJECT_LOCATION_LABELS) as [SubjectLocation, string][]).map(([key, label]) => (
                       <Choice key={key} selected={input.subjectLocations.includes(key)} onClick={() => update("subjectLocations", toggleSubjectLocation(input.subjectLocations, key))}>{label}</Choice>
@@ -716,7 +704,7 @@ export function AssessmentWizard({
                   onCancel={cancelReset}
                   onConfirm={reset}
                 >
-                  This clears your answers and this assessment. Download the report first if you need a record.
+                  This clears your answers and result.
                 </ConfirmPanel>
               )}
               <div className="actions wrap"><button className="secondary" type="button" onClick={() => moveTo(2)}>← Back</button><div><button ref={startOverButton} className="destructive" type="button" aria-expanded={confirmingReset} aria-controls={confirmingReset ? "confirm-reset" : undefined} onClick={() => setConfirmingReset(true)}>Start over</button><button className="primary" type="button" disabled={downloading} aria-busy={downloading} onClick={download}>{downloading ? "Preparing report…" : "Download report (PDF) ↓"}</button></div></div>

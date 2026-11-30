@@ -30,7 +30,7 @@ describe("authenticated wizard lifecycle", () => {
     expect(screen.getByText("Assessment result retained")).toBeTruthy();
     fetchMock.mockRejectedValueOnce(new Error("offline"));
     fireEvent(document, new Event("visibilitychange"));
-    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/still here/));
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/Session check unavailable/));
     expect(screen.getByText("Assessment result retained")).toBeTruthy();
     fireEvent(document, new Event("visibilitychange"));
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());

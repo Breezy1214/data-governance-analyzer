@@ -106,10 +106,10 @@ it("updates the visible list and counts then clears filters", () => {
   fireEvent.click(screen.getByLabelText("Overdue only"));
   expect(screen.getByRole("status").textContent).toContain("1 overdue");
   expect(screen.getByText("Overdue by 30 days")).toBeTruthy();
-  fireEvent.change(screen.getByLabelText("Saved from"), {
+  fireEvent.change(screen.getByLabelText("Saved from (UTC)"), {
     target: { value: "2027-01-01" },
   });
-  fireEvent.change(screen.getByLabelText("Saved through"), {
+  fireEvent.change(screen.getByLabelText("Saved through (UTC)"), {
     target: { value: "2026-01-01" },
   });
   expect(screen.getByRole("alert").textContent).toContain("start date");
@@ -142,10 +142,10 @@ it("passes axe checks with populated, expanded, empty and invalid-filter states"
     el.open = true;
   });
   await expectNoViolations(view.container);
-  fireEvent.change(screen.getByLabelText("Saved from"), {
+  fireEvent.change(screen.getByLabelText("Saved from (UTC)"), {
     target: { value: "2027-01-01" },
   });
-  fireEvent.change(screen.getByLabelText("Saved through"), {
+  fireEvent.change(screen.getByLabelText("Saved through (UTC)"), {
     target: { value: "2026-01-01" },
   });
   await expectNoViolations(view.container);

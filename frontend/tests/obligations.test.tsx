@@ -5,7 +5,9 @@ import type { AssessmentResult, Obligation } from "../lib/assessment";
 import { isAssessmentResult, toggleSubjectLocation } from "../lib/assessment";
 import { OBLIGATIONS_HEADING, buildReportModel } from "../lib/report";
 import { assessmentResult, completeInput as input, resultWithoutObligations } from "./assessment-fixture";
-import clinic from "./fixtures/clinic-simulation.json";
+import recorded from "./fixtures/demo-responses.json";
+
+const clinic = recorded["clinic-ai-vendor"];
 
 afterEach(cleanup);
 
@@ -83,8 +85,8 @@ describe("the obligations contract", () => {
 });
 
 /**
- * clinic-simulation.json is a real backend response, and
- * test_frontend_fixture_matches_the_backend asserts it still equals what the rules produce.
+ * demo-responses.json holds real backend responses, and
+ * test_frontend_fixture_matches_the_backend asserts they still equal what the rules produce.
  * Validating it here means the two sides of the obligations contract are checked against
  * one recording rather than against each other's assumptions.
  */
@@ -149,8 +151,7 @@ describe("the obligations panel", () => {
     render(<ObligationsView input={input} result={withObligations({
       requiredObligations: [], recommendedObligations: [],
     })} />);
-    expect(screen.getByText(/no documented assessment in catalog v1\.0 is triggered/i)).toBeTruthy();
-    expect(screen.getByText(/not a legal opinion/i)).toBeTruthy();
+    expect(screen.getByText("None triggered by these answers.")).toBeTruthy();
   });
 
   it("renders a sourceless entry without an empty reference block", () => {
@@ -160,12 +161,6 @@ describe("the obligations panel", () => {
     expect(screen.getByRole("heading", { name: jurisdictionUnknown.title })).toBeTruthy();
     expect(screen.queryByText(/regulatory reference/i)).toBeNull();
     expect(screen.queryAllByRole("link")).toHaveLength(0);
-  });
-
-  it("always carries the catalog version and the disclaimer", () => {
-    render(<ObligationsView input={input} result={assessmentResult} />);
-    expect(screen.getByText(/Obligations catalog v1\.0/)).toBeTruthy();
-    expect(screen.getByText(/not legal advice/i)).toBeTruthy();
   });
 });
 

@@ -43,7 +43,7 @@ describe("demo mode", () => {
     pickSample(0);
 
     expect(screen.getByRole("heading", { level: 2, name: /how will the data be handled/i })).toBeTruthy();
-    expect(screen.getByText(new RegExp(`Started from the sample “${DEMO_SCENARIOS[0].title}”`))).toBeTruthy();
+    expect(screen.getByText(`Sample: ${DEMO_SCENARIOS[0].title}`)).toBeTruthy();
     CHOICE_FIELDS.forEach((field) => {
       const group = screen.getByRole("group", { name: CHOICE_QUESTIONS[field].legend });
       expect(within(group).getAllByRole("radio", { checked: true })).toHaveLength(1);

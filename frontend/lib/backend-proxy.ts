@@ -1,4 +1,5 @@
 import "server-only";
+import { AUTH_MESSAGES } from "./auth-messages";
 import { AuthenticationError, NO_STORE } from "./auth-server";
 import { visitorAddress } from "./visitor";
 
@@ -39,7 +40,7 @@ export async function readFromBackend(path: string, accessToken?: string): Promi
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (response.status === 404) return null;
-  if (response.status === 401) throw new AuthenticationError(401, "Please sign in again.");
+  if (response.status === 401) throw new AuthenticationError(401, AUTH_MESSAGES.expired);
   if (!response.ok) throw new Error(`Register request failed with ${response.status}`);
   return response.json();
 }

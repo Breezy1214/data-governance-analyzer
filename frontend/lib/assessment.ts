@@ -53,17 +53,17 @@ const YES_NO_UNSURE = { yes: "Yes", no: "No", notSure: "Not sure" } as const;
 export const CHOICE_QUESTIONS = {
   participants: {
     legend: "Who takes part in this work?",
-    detail: "An outside organization is anyone beyond your own, such as a partner, vendor, agency, or research group.",
+    detail: "Partners, vendors, agencies and research groups count as outside.",
     options: { internal: "Internal teams only", onePartner: "One outside organization", multiplePartners: "Several outside organizations" },
   },
   environmentControl: {
     legend: "Who controls the environment and enforces the rules?",
-    detail: "Think about who operates the system where the work happens, not who signed the contract.",
+    detail: "Who operates the system, not who signed the contract.",
     options: { own: "Your organization", partner: "A partner", thirdParty: "A third-party platform", notSure: "Not sure" },
   },
   identifierProtection: {
     legend: "How will identifiers be protected when they are exchanged?",
-    detail: "Identifiers are values that point to a person, such as an email address or government ID.",
+    detail: "Identifiers point to a person, such as an email address or government ID.",
     options: {
       notExchanged: "They are not exchanged",
       cleartext: "Not protected (readable values)",
@@ -75,37 +75,37 @@ export const CHOICE_QUESTIONS = {
   },
   custodyChange: {
     legend: "Will identifiable or pseudonymous data end up in another party's custody?",
-    detail: "Pseudonymous data has identifiers replaced, for example with hashes, but can still be linked back to a person.",
+    detail: "Pseudonymous data has identifiers replaced, such as with hashes, but can still be linked to a person.",
     options: YES_NO_UNSURE,
   },
   reusableKeys: {
     legend: "Will the same match key be reused across partners or over time?",
-    detail: "A match key is the value used to find the same person in two datasets, such as a hashed email address.",
+    detail: "The value used to find the same person in two datasets, such as a hashed email.",
     options: YES_NO_UNSURE,
   },
   retainedArtifacts: {
     legend: "Will any party keep keys, hashes, tokens, or copies afterward?",
-    detail: "Include anything kept by a vendor or platform operator after the work is done.",
+    detail: "Include anything a vendor or platform keeps.",
     options: YES_NO_UNSURE,
   },
   smallResults: {
     legend: "Could a result involve so few people that someone can be singled out?",
-    detail: "For example, a match that returns only a handful of people in a specific group.",
+    detail: "For example, a match that returns only a handful of people.",
     options: YES_NO_UNSURE,
   },
   combined: {
     legend: "Will it be combined with other datasets?",
-    detail: "Joining datasets can make someone identifiable even when neither set identified them on its own.",
+    detail: "Joined datasets can identify people that neither identifies alone.",
     options: YES_NO,
   },
   secondaryUse: {
     legend: "Could it be reused beyond the purpose described?",
-    detail: "Reuse means using the data later for something other than the purpose you described.",
+    detail: "For example, a later marketing or research project.",
     options: YES_NO,
   },
   identifierConsistency: {
     legend: "Are identifiers formatted consistently across sources?",
-    detail: "For example, the same phone number format and address abbreviations in every dataset.",
+    detail: "For example, the same phone and address formats in every dataset.",
     options: YES_NO_UNSURE,
   },
 } as const;
@@ -322,7 +322,7 @@ export function isAssessmentInput(value: unknown): value is AssessmentInput {
 
 export function validateDescription(value: string): string | null {
   const length = value.trim().length;
-  if (length === 0) return "Describe the proposed data use case before continuing.";
+  if (length === 0) return "Describe the use case before continuing.";
   const sensitive = sensitiveDataMessage(value);
   if (sensitive) return sensitive;
   if (length < 20) return "Add a little more detail—include the data, who will use it, and why.";
@@ -336,18 +336,18 @@ export function validateDescription(value: string): string | null {
 function sensitiveDataMessage(value: string): string | null {
   const findings = findSensitiveData(value);
   if (findings.length === 0) return null;
-  return `Remove personal or confidential details before continuing. This description contains ${describeSensitiveFindings(findings)}. Describe the kinds of data instead, such as “customer email addresses.”`;
+  return `Remove personal details. This description contains ${describeSensitiveFindings(findings)}. Describe kinds of data instead, such as “customer email addresses.”`;
 }
 
 export function validateQuestions(input: DraftInput): string | null {
   if (input.dataTypes.length === 0) return "Select at least one type of information.";
-  if (!input.purpose) return "Choose the intended use before assessing the use case.";
+  if (!input.purpose) return "Choose the intended use.";
   if (input.regulations.length === 0) return "Select the rules that may apply, or choose Not sure.";
   if (input.subjectLocations.length === 0) {
     return "Select where the people in this data live, or choose Not sure.";
   }
   if (CHOICE_FIELDS.some((field) => !input[field])) {
-    return "Answer every question before assessing the use case. Choose Not sure if you don't know yet.";
+    return "Answer every question. Choose Not sure if you don't know.";
   }
   return null;
 }

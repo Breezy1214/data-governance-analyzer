@@ -14,7 +14,6 @@ export default function DemoPortfolioPage() {
     <RegisterShell
       section="Demo portfolio"
       title="Assessment portfolio"
-      intro="Four fictional assessments across a clinic, a retail cooperative, and a university."
     >
       <p>
         <Link href="/demo">Try the questionnaire demo</Link> ·{" "}

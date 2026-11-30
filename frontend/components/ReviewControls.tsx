@@ -66,7 +66,7 @@ export function ReviewControls({ versionId, status, context, isOwner, workspaces
         <label className="text-field" htmlFor={`${id}-note`}>
           <span>{isOwner ? "Note for the reviewer" : "Comment"}</span>
           <textarea id={`${id}-note`} value={note} maxLength={2000} disabled={pending !== null}
-            placeholder="Kept in the history. Leave out personal data." onChange={(event) => setNote(event.target.value)} />
+            placeholder="Leave out personal data." onChange={(event) => setNote(event.target.value)} />
         </label>
         <div className="actions wrap">
           {actions.map((action) => (

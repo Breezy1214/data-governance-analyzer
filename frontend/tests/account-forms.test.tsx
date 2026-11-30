@@ -76,6 +76,6 @@ describe("emailed links", () => {
     render(<ForgotPasswordForm />);
     fireEvent.change(screen.getByLabelText("Email address"), { target: { value: "new@example.test" } });
     fireEvent.submit(screen.getByRole("button", { name: "Send reset link" }).closest("form")!);
-    await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/If an account exists/));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/If that address has an account/));
   });
 });
