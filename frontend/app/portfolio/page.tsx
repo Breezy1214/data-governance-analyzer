@@ -53,12 +53,7 @@ export default async function PortfolioPage({
         ))}
       </nav>
       {data.portfolio ? (
-        <>
-          <PortfolioDashboard
-            key={data.portfolio.workspace.id}
-            snapshot={data.portfolio.snapshot}
-          />
-        </>
+        <PortfolioDashboard key={data.portfolio.workspace.id} snapshot={data.portfolio.snapshot} />
       ) : (
         <div className="card">
           <h2>No portfolio workspace available</h2>

@@ -31,8 +31,6 @@ export function LoginForm({ expired = false }: { expired?: boolean }) {
       <button className="primary" disabled={busy} aria-busy={busy}>{busy ? "Signing in..." : "Sign in"}</button>
       <p className="auth-note"><Link href="/signup">Create an account</Link> · <Link href="/forgot-password">Forgot your password?</Link></p>
     </form>
-    <Link className="demo-card" href="/demo">
-      <b>Try a sample assessment</b>
-    </Link>
+    <Link className="demo-card" href="/demo">Try a sample assessment</Link>
   </AuthShell>;
 }

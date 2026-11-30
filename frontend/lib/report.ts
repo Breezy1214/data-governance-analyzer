@@ -391,6 +391,7 @@ function firstBlockLines(doc: Doc, section: ReportSection): number {
 }
 
 const REPORT_FILENAME = "data-governance-assessment.pdf";
+export const REPORT_FAILED = "The report could not be generated. Try again.";
 
 /** Throws on failure so the caller can show an error. */
 export async function downloadAssessmentReport(

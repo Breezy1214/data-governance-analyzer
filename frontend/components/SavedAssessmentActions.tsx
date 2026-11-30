@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import type { AssessmentInput, AssessmentResult } from "@/lib/assessment";
-import { downloadAssessmentReport } from "@/lib/report";
+import { REPORT_FAILED, downloadAssessmentReport } from "@/lib/report";
 import { DESCRIPTION_NOT_SAVED, REGISTER_PATH, deleteAssessment, deleteWarning } from "@/lib/register";
 import { ConfirmPanel } from "@/components/ConfirmPanel";
 import type { SimulatedPlan } from "@/lib/simulation";
@@ -41,7 +41,7 @@ export function SavedAssessmentActions({
     try {
       await downloadAssessmentReport({ ...input, description: DESCRIPTION_NOT_SAVED }, result, simulated, undefined, signOff);
     } catch {
-      setError("The report could not be generated. Try again.");
+      setError(REPORT_FAILED);
     } finally {
       setDownloading(false);
     }

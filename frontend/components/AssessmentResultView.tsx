@@ -234,7 +234,7 @@ export function ObligationsView({ input, result }: { input?: AssessmentInput; re
     <div className="card obligations">
       <h3 className="card-title">{OBLIGATIONS_HEADING}</h3>
       {locations.length > 0 && (
-        <p className="lede">
+        <p>
           {unconfirmed
             ? "Where these people live was not confirmed, so no jurisdiction's duties are listed."
             : `Based on subjects in ${subjectLocationText(locations)}.`}

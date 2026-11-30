@@ -123,7 +123,6 @@ button, input, textarea, select { font: inherit; }
 .page-header { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 16px 24px; margin: 14px 0 26px; }
 .page-header h1 { margin: 0; font-size: clamp(26px, 2.4vw, 32px); font-weight: 500; letter-spacing: -.02em; }
 .page-header p { margin: 6px 0 0; max-width: 62ch; color: var(--muted); font-size: 14px; line-height: 1.5; }
-.header-chips { display: flex; gap: 10px; }
 
 .workspace { flex: 1; display: grid; grid-template-columns: 270px minmax(0, 1fr); align-items: start; gap: 24px; padding-bottom: 32px; }
 .stat-rail { position: sticky; top: 16px; display: grid; gap: 14px; }
@@ -239,10 +238,8 @@ textarea::placeholder { color: var(--muted); }
 :where(.account-controls) a { color: inherit; font-size: 14px; }
 .sample-note a, .save-note a, .register-table a, .review-panel p a { color: var(--brand); font-weight: 600; }
 .error .secondary { margin-left: auto; }
-.demo-card { display: grid; gap: 4px; margin-top: 28px; padding: 16px 18px; border: 1px solid transparent; border-radius: 12px; background: var(--fill); color: var(--ink); text-decoration: none; transition: background .18s; }
+.demo-card { display: block; margin-top: 28px; padding: 16px 18px; border: 1px solid transparent; border-radius: 12px; background: var(--fill); color: var(--brand); font-size: 16px; font-weight: 700; text-decoration: none; transition: background .18s; }
 .demo-card:hover { background: var(--fill-hover); }
-.demo-card b { color: var(--brand); font-size: 16px; }
-.demo-card span { color: var(--muted); font-size: 14px; line-height: 1.5; }
 .select-field { display: block; padding-top: 22px; border-top: 1px solid var(--line); }
 .review-panel { overflow-wrap: anywhere; }
 .review-panel, .review-panel form { display: flex; flex-direction: column; gap: 16px; }
@@ -352,7 +349,7 @@ textarea::placeholder { color: var(--muted); }
 .share-create .select-field { margin: 0; padding-top: 0; border-top: 0; }
 .share-fresh { margin-top: 14px; }
 .share-url { display: block; margin: 8px 0; padding: 10px 12px; border-radius: 8px; background: var(--surface); font-family: var(--font-mono), monospace; font-size: 13px; overflow-wrap: anywhere; }
-.share-list-title { display: flex; align-items: center; gap: 8px; margin: 20px 0 8px; font-size: 15px; font-weight: 600; }
+.share-list-title { margin: 20px 0 8px; font-size: 15px; font-weight: 600; }
 .share-list { list-style: none; display: grid; gap: 8px; margin: 0; padding: 0; }
 .share-list > li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 10px; background: var(--paper); }
 .share-list > li[data-active="false"] { opacity: 0.7; }
@@ -383,7 +380,6 @@ textarea::placeholder { color: var(--muted); }
 .draft-answer { margin: 6px 0 0; font-size: 15px; }
 .draft-evidence { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
 .draft-evidence mark { padding: 0 2px; border-radius: 3px; background: var(--brand-soft); color: var(--ink); font-weight: 600; }
-.draft-inferred { font-style: italic; }
 .draft-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .draft-actions button { padding: 6px 12px; font-size: 13px; }
 
@@ -539,7 +535,7 @@ footer { display: flex; justify-content: space-between; align-items: center; gap
   .account-email { display: none; }
   .account-trigger { padding-right: 8px; }
   /* The step list already marks the current step, so the progress card is dropped to save height. */
-  .header-chips, .nav-label, .progress-card { display: none; }
+  .nav-label, .progress-card { display: none; }
   .page-header { margin: 8px 0 18px; }
   .sidebar { padding: 16px 12px; }
   .step-list button { gap: 8px; padding: 10px 8px; font-size: 14px; }

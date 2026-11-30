@@ -1,6 +1,8 @@
 import { DESCRIPTION_MAX_LENGTH } from "./assessment";
 import { scanSensitiveData } from "./sensitive-data";
 
+export const FILE_UNREADABLE = "That file could not be read. Try another, or type the description instead.";
+
 /**
  * Document import for the describe step.
  *
@@ -130,7 +132,7 @@ export async function extractDocumentText(file: File): Promise<ImportedDocument>
     extracted = await (kind === "pdf" ? readPdf(file) : kind === "docx" ? readDocx(file) : readText(file));
   } catch {
     // Never surface the parser's own error: it can quote file contents.
-    throw new DocumentImportError("That file could not be read. Try another, or type the description instead.");
+    throw new DocumentImportError(FILE_UNREADABLE);
   }
 
   const text = tidy(extracted.raw);

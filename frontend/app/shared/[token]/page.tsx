@@ -18,7 +18,7 @@ export default async function SharedAssessmentPage({ params }: { params: Promise
       <main className="app shared-page">
         <div className="step-panel">
           <h1>This link no longer works</h1>
-          <p className="lede">Ask the person who shared it for a new link.</p>
+          <p>Ask the person who shared it for a new link.</p>
         </div>
       </main>
     );
@@ -37,8 +37,8 @@ export default async function SharedAssessmentPage({ params }: { params: Promise
         <ObligationsView input={input} result={result} />
 
         <RecommendationsView recommendations={result.recommendations} />
-
       </div>
+      <footer>Decision support, not legal advice.</footer>
     </main>
   );
 }

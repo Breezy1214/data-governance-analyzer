@@ -56,7 +56,7 @@ export function PortfolioDashboard({
       <section className="card" aria-labelledby="portfolio-limit">
         <h2 id="portfolio-limit">Portfolio is too large to display</h2>
         <p role="alert">
-          This workspace has more than {snapshot.versionLimit} shared versions, too many to chart.
+          This workspace has more than {snapshot.versionLimit} shared versions.
         </p>
         <Link href="/reviews">Review shared assessments</Link>
       </section>
@@ -99,7 +99,7 @@ export function PortfolioDashboard({
             </select>
           </label>
           <label>
-            Saved from
+            Saved from (UTC)
             <input
               type="date"
               value={filters.from}
@@ -108,7 +108,7 @@ export function PortfolioDashboard({
             />
           </label>
           <label>
-            Saved through
+            Saved through (UTC)
             <input
               type="date"
               value={filters.to}

@@ -31,12 +31,13 @@ import {
   validateDescription,
   validateQuestions,
 } from "@/lib/assessment";
-import { downloadAssessmentReport } from "@/lib/report";
+import { REPORT_FAILED, downloadAssessmentReport } from "@/lib/report";
 import { assessmentPath } from "@/lib/register";
 import {
   ACCEPTED_FILE_TYPES,
   ACCEPTED_LABEL,
   DocumentImportError,
+  FILE_UNREADABLE,
   extractDocumentText,
 } from "@/lib/document-import";
 import { SuggestedAnswers } from "@/components/SuggestedAnswers";
@@ -395,7 +396,7 @@ export function AssessmentWizard({
       await downloadAssessmentReport(answers, result, simulated, controller.signal);
     } catch {
       if (controller.signal.aborted || pendingReport.current !== controller) return;
-      setReportError("The report could not be generated. Try again.");
+      setReportError(REPORT_FAILED);
     } finally {
       if (pendingReport.current === controller) {
         pendingReport.current = null;
@@ -430,7 +431,7 @@ export function AssessmentWizard({
         kind: "error",
         message: failure instanceof DocumentImportError
           ? failure.message
-          : "That file could not be read. Try another, or type the description instead.",
+          : FILE_UNREADABLE,
       });
     } finally {
       if (pendingImport.current === controller) {
@@ -511,15 +512,6 @@ export function AssessmentWizard({
 
         <header className="page-header">
           <h1>Readiness Assessment</h1>
-          {result && (
-            <div className="header-chips">
-              {step === 3 && (
-                <button className="secondary" type="button" disabled={downloading} aria-busy={downloading} onClick={download}>
-                  {downloading ? "Preparing report…" : "Download report (PDF)"}
-                </button>
-              )}
-            </div>
-          )}
         </header>
 
         <section className="workspace" id="assessment">
@@ -551,7 +543,7 @@ export function AssessmentWizard({
                     placeholder="For example: We want to compare our customer database with a partner’s records to understand which customers we share."
                   />
                 </label>
-                <div className="field-meta" id="description-help"><span>Describe kinds of data, not real records.</span><span>{input.description.length} / {DESCRIPTION_MAX_LENGTH.toLocaleString("en-US")}</span></div>
+                <div className="field-meta" id="description-help"><span>Describe kinds of data, not real names, contact details or ID numbers.</span><span>{input.description.length} / {DESCRIPTION_MAX_LENGTH.toLocaleString("en-US")}</span></div>
                 {error && <p className="error" id="description-error" role="alert">{error}</p>}
                 {offerRedaction && (
                   <div className="actions">

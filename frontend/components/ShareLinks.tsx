@@ -80,9 +80,7 @@ export function ShareLinks({ versionId, initial }: { versionId: string; initial:
 
       {error && <p className="error" role="alert">{error}</p>}
 
-      <h4 className="share-list-title">
-        Links for this version
-      </h4>
+      <h4 className="share-list-title">Links for this version</h4>
       {links.length === 0 ? (
         <p className="method-note">No links yet.</p>
       ) : (

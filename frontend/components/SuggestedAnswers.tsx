@@ -5,9 +5,7 @@ import { sentenceAround, type Evidence, type PrefillField, type Suggestion } fro
 
 function EvidenceQuote({ description, evidence }: { description: string; evidence: Evidence[] }) {
   const [span] = evidence;
-  if (!span) {
-    return <p className="draft-evidence draft-inferred">Not stated — drafted from what the description leaves out.</p>;
-  }
+  if (!span) return null;
   // Widen to the surrounding sentence so the quote reads as language, not a fragment.
   const { start, end } = sentenceAround(description, span.start, span.end);
   const sentence = description.slice(start, end);
@@ -45,7 +43,7 @@ export function SuggestedAnswers({ description, suggestions, resolved, onAccept,
       <h3 className="card-title">Drafted from your description</h3>
       <div className="draft-actions">
         <button type="button" className="secondary" onClick={() => onAcceptAll(open)}>
-          Accept all {open.length}
+          Accept all
         </button>
       </div>
       <ul className="draft-list">
