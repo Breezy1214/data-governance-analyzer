@@ -168,6 +168,15 @@ describe("Supabase authentication routes", () => {
     expect(limited.headers.get("Retry-After")).toBe("60");
   });
 
+  it("answers 503 without details when the scoring API is unreachable or unset", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("connect ECONNREFUSED 10.0.0.7:443")));
+    const unreachable = await assessDemo(request("demo/assessments"));
+    expect(unreachable.status).toBe(503);
+    expect(await unreachable.text()).not.toMatch(/ECONNREFUSED|10\.0\.0\.7/);
+    vi.stubEnv("API_BASE_URL", "");
+    expect((await assessDemo(request("demo/assessments"))).status).toBe(503);
+  });
+
   it("does not trust an unverified cookie session", async () => {
     mocks.getClaims.mockResolvedValue({ data: null, error: { status: 400, name: "AuthInvalidJwtError" } });
     const fetchMock = vi.fn(); vi.stubGlobal("fetch", fetchMock);

@@ -123,6 +123,19 @@ export function hangingFetch(_url: RequestInfo | URL, options?: RequestInit): Pr
   });
 }
 
+/** Stubs global fetch to answer each URL from its route, and to reject any other request. */
+export function stubFetch(routes: Record<string, () => Response>) {
+  const fetchMock = vi.fn<typeof fetch>(async (url) => {
+    const route = routes[String(url)];
+    if (!route) throw new Error(`unexpected request to ${String(url)}`);
+    return route();
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+export const json = (body: unknown, status = 200) => () => new Response(JSON.stringify(body), { status });
+
 /** Stubs global fetch to answer every call with `response` (or reject with it). */
 export function stubAssessmentApi(response: Response | Error = new Response(JSON.stringify(assessmentResult))) {
   const fetchMock = vi.fn<typeof fetch>(async () => {
