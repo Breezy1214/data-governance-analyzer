@@ -69,7 +69,7 @@ Point to the note at the top: nothing entered here is saved.
 ## If something goes wrong
 
 - **"The assessment service is unavailable"**: the API is probably still waking up. The answers are still there, so wait a few seconds and choose **Assess risk** again.
-- **"Too many assessments were requested"**: sample mode has a per-minute limit. Switch to one of the tabs you scored earlier.
+- **"Too many assessments"**: sample mode has a per-minute limit. Switch to one of the tabs you scored earlier.
 - **"The report could not be generated"**: the assessment is still on screen, so try once more, then show the report you downloaded beforehand.
 
 ## Known limitations
