@@ -39,6 +39,8 @@ import {
   DocumentImportError,
   extractDocumentText,
 } from "@/lib/document-import";
+import { SuggestedAnswers } from "@/components/SuggestedAnswers";
+import { suggestAnswers, type PrefillField, type Suggestion } from "@/lib/prefill";
 import { IDLE_TIMEOUT_MS, Step, clearDraft, loadSession, purgeLegacyDrafts, reachableStep, saveDraft } from "@/lib/session";
 import { containsSensitiveData, redactSensitiveData } from "@/lib/sensitive-data";
 import { bindDraft } from "@/lib/auth-client";
@@ -46,6 +48,7 @@ import { Brand, Icon, IconName } from "@/components/Icons";
 import { ConfirmPanel } from "@/components/ConfirmPanel";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AssessmentRecord, ObligationsView, ResultVerdict, ResultsLayout, ScoreBreakdown } from "@/components/AssessmentResultView";
+import { ComplianceExports } from "@/components/ComplianceExports";
 import { SafeguardSimulator } from "@/components/SafeguardSimulator";
 import { SIMULATIONS_ENDPOINT, type SimulatedPlan } from "@/lib/simulation";
 
@@ -190,6 +193,11 @@ export function AssessmentWizard({
   const [importStatus, setImportStatus] = useState<{ kind: "notice" | "error"; message: string } | null>(null);
   const [dragging, setDragging] = useState(false);
   const [confirmingReset, setConfirmingReset] = useState(false);
+  // Drafts from the description (SCRUM-32). Held apart from `input` on purpose: a draft
+  // only becomes an answer when the person accepts it, so an unconfirmed one cannot be
+  // scored. `resolvedDrafts` holds the fields they have accepted or waved away.
+  const [drafts, setDrafts] = useState<Suggestion[]>([]);
+  const [resolvedDrafts, setResolvedDrafts] = useState<ReadonlySet<PrefillField>>(new Set());
   const startOverButton = useRef<HTMLButtonElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const mainHeading = useRef<HTMLHeadingElement>(null);
@@ -225,6 +233,8 @@ export function AssessmentWizard({
     setReportError(null);
     setImportStatus(null);
     setConfirmingReset(false);
+    setDrafts([]);
+    setResolvedDrafts(new Set());
     if (keepDrafts) clearDraft();
   }, [cancelPendingWork, keepDrafts, initialInput]);
 
@@ -289,9 +299,9 @@ export function AssessmentWizard({
     mainHeading.current?.focus();
   }, [step]);
 
-  const update = <K extends keyof DraftInput>(key: K, value: DraftInput[K]) => {
+  const updateAnswers = (patch: Partial<DraftInput>) => {
     cancelPendingWork();
-    setInput((current) => ({ ...current, [key]: value }));
+    setInput((current) => ({ ...current, ...patch }));
     if (result) {
       setResult(null);
       setMaxReached((current) => Math.min(current, 1));
@@ -299,6 +309,10 @@ export function AssessmentWizard({
     setSaved(undefined);
     setError(null);
     setReportError(null);
+  };
+
+  const update = <K extends keyof DraftInput>(key: K, value: DraftInput[K]) => {
+    updateAnswers({ [key]: value } as Partial<DraftInput>);
   };
 
   // `scored` lets assess move on with a result that isn't in state yet.
@@ -311,8 +325,23 @@ export function AssessmentWizard({
       return;
     }
     setError(null);
+    // Draft on the way into the questions, so the text is read once rather than on
+    // every keystroke. A sample scenario arrives already answered and needs no drafting.
+    if (nextStep === 1 && step === 0 && !sample) {
+      setDrafts(suggestAnswers(input.description));
+      setResolvedDrafts(new Set());
+    }
     setStep(nextStep);
     setMaxReached((current) => Math.max(current, nextStep));
+  };
+
+  const resolveDrafts = (fields: PrefillField[]) => {
+    setResolvedDrafts((current) => new Set([...current, ...fields]));
+  };
+
+  const acceptDrafts = (items: Suggestion[]) => {
+    updateAnswers(Object.fromEntries(items.map((item) => [item.field, item.value])));
+    resolveDrafts(items.map((item) => item.field));
   };
 
   const prefill: Prefill = (answers, label) => {
@@ -586,6 +615,15 @@ export function AssessmentWizard({
               <h2 ref={mainHeading} tabIndex={-1}>How will the data be handled?</h2>
               {sample && <p className="sample-note">Started from the sample “{sample}”. Change any answer, then select Assess risk.</p>}
 
+              <SuggestedAnswers
+                description={input.description}
+                suggestions={drafts}
+                resolved={resolvedDrafts}
+                onAccept={(item) => acceptDrafts([item])}
+                onAcceptAll={acceptDrafts}
+                onDismiss={(field) => resolveDrafts([field])}
+              />
+
               <div className="card">
                 <h3 className="card-title">The data</h3>
                 <fieldset className="question-block">
@@ -662,6 +700,7 @@ export function AssessmentWizard({
                   {({ list, panel }) => <ResultsLayout panel={panel} main={<>
                     {list}
                     <ObligationsView input={scoredAnswers} result={result} />
+                    <ComplianceExports input={scoredAnswers} result={result} />
                     <AssessmentRecord input={scoredAnswers} result={result} />
                   </>} />}
                 </SafeguardSimulator>

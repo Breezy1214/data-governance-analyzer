@@ -348,13 +348,49 @@ textarea::placeholder { color: var(--muted); }
 .detail-list dt { color: var(--muted); font-weight: 600; }
 .detail-list dd { margin: 2px 0 0; line-height: 1.5; overflow-wrap: anywhere; }
 
+/* Share links (SCRUM-36). */
+.share-create { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-top: 14px; }
+.share-create .select-field { margin: 0; padding-top: 0; border-top: 0; }
+.share-fresh { margin-top: 14px; }
+.share-url { display: block; margin: 8px 0; padding: 10px 12px; border-radius: 8px; background: var(--surface); font-family: var(--font-mono), monospace; font-size: 13px; overflow-wrap: anywhere; }
+.share-list-title { display: flex; align-items: center; gap: 8px; margin: 20px 0 8px; font-size: 15px; font-weight: 600; }
+.share-list { list-style: none; display: grid; gap: 8px; margin: 0; padding: 0; }
+.share-list > li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 10px; background: var(--paper); }
+.share-list > li[data-active="false"] { opacity: 0.7; }
+.share-list p { margin: 2px 0 0; }
+.shared-page { display: block; max-width: 920px; margin: 0 auto; padding: 32px 16px 64px; }
+
+/* Compliance exports (SCRUM-36). */
+.export-row + .export-row { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.export-row > h4 { margin: 0 0 8px; font-size: 15px; font-weight: 600; }
+.export-formats { display: flex; flex-wrap: wrap; gap: 8px; }
+.export-formats button { padding: 8px 14px; font-size: 14px; }
+.export-hint { color: var(--muted); font-size: 12px; font-weight: 400; }
+
 /* Legal obligations (SCRUM-33). "Required" is set apart from "Recommended" so the
    two can never be skim-read as the same strength of claim. */
 .obligation-group { margin-top: 18px; }
 .obligation-group + .obligation-group { margin-top: 26px; }
 .obligation-group > h4 { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
 
+/* Answers drafted from the description (SCRUM-32). */
+.drafts { margin-bottom: 18px; }
+.draft-list { list-style: none; display: grid; gap: 12px; margin: 14px 0 0; padding: 0; }
+.draft-list > li { padding: 14px 16px; border-radius: 10px; background: var(--paper); }
+.draft-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.draft-head h4 { margin: 0; font-size: 14px; font-weight: 600; }
+.draft-strength { flex: none; font-size: 13px; font-weight: 600; }
+.draft-strong { color: var(--brand); }
+.draft-weak { color: var(--warning); }
+.draft-answer { margin: 6px 0 0; font-size: 15px; }
+.draft-evidence { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+.draft-evidence mark { padding: 0 2px; border-radius: 3px; background: var(--brand-soft); color: var(--ink); font-weight: 600; }
+.draft-inferred { font-style: italic; }
+.draft-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.draft-actions button { padding: 6px 12px; font-size: 13px; }
+
 /* What-if score: nothing here is saved. Pinned where that leaves most of the screen for the list. */
+
 @media (min-width: 821px) and (min-height: 760px) {
   .results-layout > .simulator { position: sticky; top: 12px; z-index: 2; align-self: start; }
   /* In one column the pinned panel covers the list, so focused rows scroll clear of it. */
@@ -540,4 +576,31 @@ footer { display: flex; justify-content: space-between; align-items: center; gap
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
   :is(.primary, .secondary, .destructive)[aria-busy="true"]::before, .skeleton { animation: none; }
+}
+
+.portfolio { min-width: 0; }
+.portfolio-workspaces { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+.portfolio-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+.portfolio-filters label { display: grid; gap: 8px; font-weight: 600; }
+.portfolio-filters input { min-height: 48px; padding: 0 14px; }
+.portfolio-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.portfolio-counts h2 { display: flex; font-size: 16px; }
+.portfolio-count { font-size: 36px; display: inline-block; margin-top: 8px; }
+.portfolio-statuses { display: flex; flex-wrap: wrap; gap: 24px; }
+.portfolio-statuses dt { color: var(--muted); }
+.portfolio-statuses dd { font-size: 24px; margin: 4px 0 0; font-weight: 600; }
+.portfolio-factors { padding-left: 24px; }
+.portfolio-factors li { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.portfolio-factors strong { white-space: nowrap; margin-left: 16px; }
+.portfolio-table-scroll { max-width: 100%; overflow-x: auto; }
+.portfolio-table-scroll table { min-width: 640px; }
+.portfolio-overdue { color: var(--danger); font-weight: 700; }
+.portfolio-trend { border-top: 1px solid var(--line); padding: 16px 0; }
+.portfolio-trend summary { cursor: pointer; line-height: 1.6; }
+@media (max-width: 760px) {
+  .portfolio-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .portfolio-counts { gap: 8px; }
+}
+@media (max-width: 440px) {
+  .portfolio-filters, .portfolio-counts { grid-template-columns: 1fr; }
 }

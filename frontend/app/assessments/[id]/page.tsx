@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AssessmentRecord, ObligationsView, ScoreBreakdown, riskScoreText } from "@/components/AssessmentResultView";
+import { ComplianceExports } from "@/components/ComplianceExports";
+import { ShareLinks } from "@/components/ShareLinks";
 import { LocalTime } from "@/components/LocalTime";
 import { RegisterShell } from "@/components/RegisterShell";
 import { ReviewControls } from "@/components/ReviewControls";
@@ -10,6 +12,7 @@ import {
   DESCRIPTION_NOT_SAVED, REGISTER_PATH, STATUS_LABELS, assessmentPath, assessmentTitle, isDeletable,
 } from "@/lib/register";
 import { approvalSignOff } from "@/lib/review";
+import { shareLinksFor } from "@/lib/share-server";
 import { reviewContext, reviewWorkspaces } from "@/lib/review-server";
 
 export const metadata: Metadata = { title: "Saved assessment · Data Governance Readiness Analyzer" };
@@ -17,8 +20,10 @@ export const metadata: Metadata = { title: "Saved assessment · Data Governance 
 export default async function SavedAssessment(props: AssessmentPageProps) {
   const { accessToken, session, versions, selected, latest, isOwner } = await loadAssessmentPage(props);
   const { input, result } = selected;
-  const [context, workspaces] = await Promise.all([
-    reviewContext(accessToken, selected.id), isOwner ? reviewWorkspaces(accessToken) : [],
+  const [context, workspaces, shareLinks] = await Promise.all([
+    reviewContext(accessToken, selected.id),
+    isOwner ? reviewWorkspaces(accessToken) : [],
+    isOwner ? shareLinksFor(accessToken, selected.id) : [],
   ]);
   const title = assessmentTitle(input);
   // Deleting removes every version, so it is offered only while every version is still a private draft.
@@ -59,6 +64,10 @@ export default async function SavedAssessment(props: AssessmentPageProps) {
           )}
         </>}>
           <ObligationsView input={input} result={result} />
+
+          <ComplianceExports input={input} result={result} signOff={approvalSignOff(selected.status, context.events)} />
+
+          {isOwner && <ShareLinks versionId={selected.id} initial={shareLinks} />}
           <AssessmentRecord input={input} result={result} description={DESCRIPTION_NOT_SAVED}
             status={STATUS_LABELS[selected.status]} />
         </SavedAssessmentSimulation>

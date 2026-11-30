@@ -1,0 +1,346 @@
+{
+ "_note": "Sentences used to measure questionnaire pre-fill (SCRUM-32). Each case lists the field and the answer the sentence should draft. Add a case whenever a miss or a false match is reported. Negated wording must not draft the positive answer. 'known_gaps' are cases we do not yet get right and are tracked rather than hidden; they are asserted as misses so a fix is noticed.",
+ "cases": [
+  {
+   "field": "purpose",
+   "value": "ai",
+   "text": "we want to train an AI model that predicts churn"
+  },
+  {
+   "field": "purpose",
+   "value": "ai",
+   "text": "the vendor will use the records for model training"
+  },
+  {
+   "field": "purpose",
+   "value": "overlap",
+   "text": "we need to find the customers we share with the partner"
+  },
+  {
+   "field": "purpose",
+   "value": "overlap",
+   "text": "an overlap analysis between the two customer lists"
+  },
+  {
+   "field": "purpose",
+   "value": "analytics",
+   "text": "a monthly dashboard showing how many people signed up"
+  },
+  {
+   "field": "purpose",
+   "value": "analytics",
+   "text": "internal analytics on sign-up counts by region"
+  },
+  {
+   "field": "purpose",
+   "value": "healthResearch",
+   "text": "a clinical research study on treatment outcomes"
+  },
+  {
+   "field": "purpose",
+   "value": "fraud",
+   "text": "screening transactions for fraud before payout"
+  },
+  {
+   "field": "purpose",
+   "value": "advertising",
+   "text": "building an advertising audience for the winter campaign"
+  },
+  {
+   "field": "purpose",
+   "value": "enrichment",
+   "text": "we will enrich our customer records with third-party attributes"
+  },
+  {
+   "field": "participants",
+   "value": "internal",
+   "text": "the report is for internal staff only"
+  },
+  {
+   "field": "participants",
+   "value": "internal",
+   "text": "our own team builds it in-house"
+  },
+  {
+   "field": "participants",
+   "value": "onePartner",
+   "text": "records go to an outside software vendor"
+  },
+  {
+   "field": "participants",
+   "value": "onePartner",
+   "text": "we work with a co-branded card partner on this"
+  },
+  {
+   "field": "participants",
+   "value": "multiplePartners",
+   "text": "several outside organisations take part in the match"
+  },
+  {
+   "field": "participants",
+   "value": "multiplePartners",
+   "text": "multiple vendors receive the file"
+  },
+  {
+   "field": "environmentControl",
+   "value": "own",
+   "text": "everything stays in our own data warehouse"
+  },
+  {
+   "field": "environmentControl",
+   "value": "partner",
+   "text": "the vendor would host them on its own platform"
+  },
+  {
+   "field": "environmentControl",
+   "value": "thirdParty",
+   "text": "the data is sent into a third-party clean room"
+  },
+  {
+   "field": "identifierProtection",
+   "value": "cleanRoom",
+   "text": "both sides load their lists into a clean room"
+  },
+  {
+   "field": "identifierProtection",
+   "value": "cleartext",
+   "text": "the partner would receive readable records"
+  },
+  {
+   "field": "identifierProtection",
+   "value": "hashedTokenized",
+   "text": "we exchange hashed email addresses only"
+  },
+  {
+   "field": "identifierProtection",
+   "value": "encryptedDecrypted",
+   "text": "the file is encrypted in transit and decrypted by the recipient"
+  },
+  {
+   "field": "identifierProtection",
+   "value": "notExchanged",
+   "text": "no identifiers are shared with anyone"
+  },
+  {
+   "field": "custodyChange",
+   "value": "yes",
+   "text": "the vendor would receive the records and keep copies"
+  },
+  {
+   "field": "custodyChange",
+   "value": "no",
+   "text": "the data never leaves our environment"
+  },
+  {
+   "field": "reusableKeys",
+   "value": "yes",
+   "text": "the same match key would be reused for future campaigns"
+  },
+  {
+   "field": "reusableKeys",
+   "value": "no",
+   "text": "we generate a single-use salted key for each run"
+  },
+  {
+   "field": "retainedArtifacts",
+   "value": "yes",
+   "text": "the vendor keeps copies after the project ends"
+  },
+  {
+   "field": "retainedArtifacts",
+   "value": "no",
+   "text": "all copies are deleted after completion"
+  },
+  {
+   "field": "smallResults",
+   "value": "yes",
+   "text": "the match may return only a handful of people"
+  },
+  {
+   "field": "smallResults",
+   "value": "no",
+   "text": "the dashboard only shows aggregated counts"
+  },
+  {
+   "field": "combined",
+   "value": "yes",
+   "text": "we will combine it with our loyalty dataset"
+  },
+  {
+   "field": "secondaryUse",
+   "value": "yes",
+   "text": "the data may be reused for other purposes later"
+  },
+  {
+   "field": "identifierConsistency",
+   "value": "yes",
+   "text": "all addresses are cleaned and standardised first"
+  },
+  {
+   "field": "identifierConsistency",
+   "value": "no",
+   "text": "the two sources use different formats for phone numbers"
+  },
+  {
+   "field": "dataTypes",
+   "value": [
+    "health"
+   ],
+   "text": "patient visit reasons and diagnoses"
+  },
+  {
+   "field": "dataTypes",
+   "value": [
+    "emails"
+   ],
+   "text": "our customer email list"
+  },
+  {
+   "field": "dataTypes",
+   "value": [
+    "phone"
+   ],
+   "text": "contact phone numbers for each member"
+  },
+  {
+   "field": "dataTypes",
+   "value": [
+    "postal"
+   ],
+   "text": "mailing addresses for the catalogue"
+  },
+  {
+   "field": "dataTypes",
+   "value": [
+    "gov"
+   ],
+   "text": "social security numbers on file"
+  },
+  {
+   "field": "dataTypes",
+   "value": [
+    "financial"
+   ],
+   "text": "card numbers and transaction history"
+  },
+  {
+   "field": "dataTypes",
+   "value": [
+    "device"
+   ],
+   "text": "device identifiers collected by the app"
+  },
+  {
+   "field": "dataTypes",
+   "value": [
+    "adId"
+   ],
+   "text": "mobile advertising IDs from the SDK"
+  },
+  {
+   "field": "dataTypes",
+   "value": [
+    "names"
+   ],
+   "text": "we hold customer names and nothing else"
+  },
+  {
+   "field": "regulations",
+   "value": [
+    "hipaa"
+   ],
+   "text": "the clinic holds protected health information"
+  },
+  {
+   "field": "regulations",
+   "value": [
+    "gdpr"
+   ],
+   "text": "our customers are in the European Union"
+  },
+  {
+   "field": "regulations",
+   "value": [
+    "ccpa"
+   ],
+   "text": "we serve consumers in California"
+  },
+  {
+   "field": "subjectLocations",
+   "value": [
+    "uk",
+    "euEea"
+   ],
+   "text": "our customers are in the European Union and the UK"
+  },
+  {
+   "field": "subjectLocations",
+   "value": [
+    "california"
+   ],
+   "text": "the records cover consumers in California"
+  },
+  {
+   "field": "subjectLocations",
+   "value": [
+    "otherUsStates"
+   ],
+   "text": "members live in Virginia and Connecticut"
+  },
+  {
+   "field": "retainedArtifacts",
+   "value": "no",
+   "text": "nothing is retained after the project"
+  },
+  {
+   "field": "subjectLocations",
+   "value": [
+    "uk"
+   ],
+   "text": "all participants live in the United Kingdom"
+  },
+  {
+   "field": "subjectLocations",
+   "value": [
+    "other"
+   ],
+   "text": "our vendor is based in California; all customers live in Canada"
+  }
+ ],
+ "known_gaps": [
+  {
+   "field": "dataTypes",
+   "text": "patient appointment histories, contact phone numbers and visit reasons",
+   "expected": [
+    "health",
+    "names",
+    "phone"
+   ],
+   "why": "Named patients are implied by 'patient records' but never written, and inferring names from the word 'patient' would flag almost every health description."
+  },
+  {
+   "field": "regulations",
+   "text": "a retailer and its co-branded credit card partner plan a joint loyalty offer",
+   "expected": [
+    "ccpa"
+   ],
+   "why": "CCPA applies because the customers are Californian, which the description never says. Guessing a jurisdiction from the kind of business would be a legal claim."
+  },
+  {
+   "field": "regulations",
+   "text": "built from our own customer email list, stays in our own data warehouse",
+   "expected": [
+    "none"
+   ],
+   "why": "Answering 'None of these' is a legal claim about absence. We leave the question unanswered rather than draft it."
+  },
+  {
+   "field": "subjectLocations",
+   "text": "a retailer and its co-branded credit card partner plan a joint loyalty offer",
+   "expected": [
+    "california"
+   ],
+   "why": "Nothing names a place. The jurisdiction decides which legal obligations are listed, so guessing it from the kind of business would be guessing the law."
+  }
+ ]
+}

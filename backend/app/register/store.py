@@ -9,6 +9,7 @@ from typing import Any, Protocol
 from uuid import UUID
 
 from psycopg import Connection
+from psycopg.errors import InsufficientPrivilege
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from psycopg_pool import ConnectionPool
@@ -24,9 +25,18 @@ class AssessmentLocked(Exception):
 
 Row = dict[str, Any]
 REVIEW_QUEUE_LIMIT = 100
+PORTFOLIO_VERSION_LIMIT = 1000
 
 
 class RegisterStore(Protocol):
+    def create_share_link(self, user_id: str, version_id: UUID, token_hash: bytes, days: int) -> Row: ...
+
+    def revoke_share_link(self, user_id: str, link_id: UUID) -> bool: ...
+
+    def share_links_for(self, user_id: str, version_id: UUID) -> list[Row]: ...
+
+    def read_shared(self, token_hash: bytes) -> Row | None: ...
+
     def save(self, user_id: str, answers: Row, result: Row, assessment_id: UUID | None) -> tuple[UUID, int]: ...
 
     def entries(self, user_id: str) -> list[Row]: ...
@@ -38,6 +48,8 @@ class RegisterStore(Protocol):
     def review_workspaces(self, user_id: str) -> list[Row]: ...
 
     def review_queue(self, user_id: str) -> list[Row]: ...
+
+    def portfolio_versions(self, user_id: str, workspace_id: UUID) -> tuple[list[Row], bool]: ...
 
     def review_context(self, user_id: str, version_id: UUID) -> Row: ...
 
@@ -64,6 +76,30 @@ class PostgresRegisterStore:
         with self.pool.connection() as conn, conn.transaction():
             conn.execute("select set_config('app.user_id', %s, true)", (user_id,))
             yield conn
+
+    def create_share_link(self, user_id: str, version_id: UUID, token_hash: bytes, days: int) -> Row:
+        try:
+            with self._as_user(user_id) as conn:
+                return conn.execute(
+                    "select * from register.create_share_link(%s, %s, %s)", (version_id, token_hash, days)
+                ).fetchone()
+        except InsufficientPrivilege:
+            raise AssessmentNotFound from None
+
+    def revoke_share_link(self, user_id: str, link_id: UUID) -> bool:
+        with self._as_user(user_id) as conn:
+            return conn.execute("select register.revoke_share_link(%s) as ok", (link_id,)).fetchone()["ok"]
+
+    def share_links_for(self, user_id: str, version_id: UUID) -> list[Row]:
+        with self._as_user(user_id) as conn:
+            return conn.execute("select * from register.share_links_for(%s)", (version_id,)).fetchall()
+
+    def read_shared(self, token_hash: bytes) -> Row | None:
+        """No user identity is set: the reader is not signed in."""
+        with self.pool.connection() as conn, conn.transaction():
+            return conn.execute(
+                "select * from register.read_shared_assessment(%s)", (token_hash,)
+            ).fetchone()
 
     def save(self, user_id: str, answers: Row, result: Row, assessment_id: UUID | None) -> tuple[UUID, int]:
         with self._as_user(user_id) as conn:
@@ -118,6 +154,17 @@ class PostgresRegisterStore:
         """Versions waiting on this caller's decision, oldest first. Decided versions stay on their own pages."""
         with self._as_user(user_id) as conn:
             return conn.execute("select * from register.review_queue(%s)", (REVIEW_QUEUE_LIMIT,)).fetchall()
+
+    def portfolio_versions(self, user_id: str, workspace_id: UUID) -> tuple[list[Row], bool]:
+        """Shared versions in a workspace the caller reviews, and whether there were more than the limit."""
+        try:
+            with self._as_user(user_id) as conn:
+                rows = conn.execute("select * from register.portfolio_versions(%s,%s)",
+                                    (workspace_id, PORTFOLIO_VERSION_LIMIT + 1)).fetchall()
+        except InsufficientPrivilege:
+            raise AssessmentNotFound from None
+        exceeded = len(rows) > PORTFOLIO_VERSION_LIMIT
+        return ([] if exceeded else rows), exceeded
 
     def review_context(self, user_id: str, version_id: UUID) -> Row:
         # RLS limits this lookup and audit rows to the owner/authorized workspace reviewer.
