@@ -9,9 +9,8 @@ export async function ReopenedAssessment({ page, mode }: { page: AssessmentPageP
   if (!isOwner) notFound();
   const title = assessmentTitle(selected.input);
   const notice = mode === "reassess"
-    ? <>Re-assessing “{title}” from version {selected.version}. The new result is saved as version {latest.version + 1},
-        and earlier versions are kept.</>
-    : <>Starting a new assessment from “{title}” (version {selected.version}). The original is unchanged.</>;
+    ? <>Re-assessing “{title}”. The result is saved as version {latest.version + 1}.</>
+    : <>Copy of “{title}” (version {selected.version}).</>;
   return <AuthenticatedAssessment session={session} reopened={{
     input: selected.input,
     saveTo: mode === "reassess" ? selected.assessmentId : null,

@@ -60,7 +60,7 @@ export function deleteWarning(versionCount: number) {
   return `This permanently deletes ${versions}. It can’t be undone.`;
 }
 
-const DELETE_FAILED = "The assessment couldn't be deleted. Please try again.";
+const DELETE_FAILED = "The assessment couldn't be deleted. Try again.";
 
 /** Deletes every version. Resolves to null once deleted, otherwise to the message to show. */
 export async function deleteAssessment(assessmentId: string): Promise<string | null> {

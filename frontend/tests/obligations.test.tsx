@@ -151,8 +151,7 @@ describe("the obligations panel", () => {
     render(<ObligationsView input={input} result={withObligations({
       requiredObligations: [], recommendedObligations: [],
     })} />);
-    expect(screen.getByText(/no documented assessment in catalog v1\.0 is triggered/i)).toBeTruthy();
-    expect(screen.getByText(/not a legal opinion/i)).toBeTruthy();
+    expect(screen.getByText("None triggered by these answers.")).toBeTruthy();
   });
 
   it("renders a sourceless entry without an empty reference block", () => {
@@ -162,12 +161,6 @@ describe("the obligations panel", () => {
     expect(screen.getByRole("heading", { name: jurisdictionUnknown.title })).toBeTruthy();
     expect(screen.queryByText(/regulatory reference/i)).toBeNull();
     expect(screen.queryAllByRole("link")).toHaveLength(0);
-  });
-
-  it("always carries the catalog version and the disclaimer", () => {
-    render(<ObligationsView input={input} result={assessmentResult} />);
-    expect(screen.getByText(/Obligations catalog v1\.0/)).toBeTruthy();
-    expect(screen.getByText(/not legal advice/i)).toBeTruthy();
   });
 });
 

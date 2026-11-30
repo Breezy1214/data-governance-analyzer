@@ -36,14 +36,9 @@ export function ShareLinks({ versionId, initial }: { versionId: string; initial:
     setLinks((current) => current.map((link) => (link.id === id ? { ...link, revokedAt, active: false } : link)));
   };
 
-  const active = links.filter((link) => link.active);
   return (
     <div className="card shares">
       <h3 className="card-title">Share for review</h3>
-      <p className="lede">
-        Create a link that lets someone read this assessment without an account. The link
-        expires, you can withdraw it at any time, and it shows no account details of yours.
-      </p>
 
       <div className="share-create">
         <label className="select-field" htmlFor="share-days">
@@ -66,7 +61,7 @@ export function ShareLinks({ versionId, initial }: { versionId: string; initial:
 
       {fresh && (
         <div className="save-note share-fresh">
-          <p><b>Copy this link now.</b> It is shown once and cannot be shown again.</p>
+          <p><b>Copy this link now.</b> It won’t be shown again.</p>
           <code className="share-url">{fresh.url}</code>
           <div className="draft-actions">
             <button
@@ -85,9 +80,7 @@ export function ShareLinks({ versionId, initial }: { versionId: string; initial:
 
       {error && <p className="error" role="alert">{error}</p>}
 
-      <h4 className="share-list-title">
-        Links for this version <span className="outcome-counts">{active.length} active</span>
-      </h4>
+      <h4 className="share-list-title">Links for this version</h4>
       {links.length === 0 ? (
         <p className="method-note">No links yet.</p>
       ) : (
