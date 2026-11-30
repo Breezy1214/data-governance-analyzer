@@ -39,7 +39,6 @@ export default async function PortfolioPage({
       section="Portfolio"
       current="/portfolio"
       title="Assessment portfolio"
-      intro="A workspace-wide view of shared assessments, changing risks, and the next reviews to plan."
     >
       <nav className="portfolio-workspaces" aria-label="Portfolio workspace">
         {data.workspaces.map((w) => (
@@ -55,10 +54,6 @@ export default async function PortfolioPage({
       </nav>
       {data.portfolio ? (
         <>
-          <p>
-            Workspace: <strong>{data.portfolio.workspace.name}</strong>. Private drafts
-            are excluded. Each project shows its latest version shared here.
-          </p>
           <PortfolioDashboard
             key={data.portfolio.workspace.id}
             snapshot={data.portfolio.snapshot}
@@ -67,10 +62,7 @@ export default async function PortfolioPage({
       ) : (
         <div className="card">
           <h2>No portfolio workspace available</h2>
-          <p>
-            Portfolio access requires a reviewer or admin role. Create a
-            workspace or ask its admin to add you.
-          </p>
+          <p>You need a reviewer or admin role in a workspace.</p>
           <Link href="/reviews">Manage workspace membership</Link>
         </div>
       )}

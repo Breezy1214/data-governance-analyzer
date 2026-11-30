@@ -33,7 +33,6 @@ export function LoginForm({ expired = false }: { expired?: boolean }) {
     </form>
     <Link className="demo-card" href="/demo">
       <b>Try a sample assessment</b>
-      <span>No account needed. Pick one of three scenarios and see the full risk report.</span>
     </Link>
   </AuthShell>;
 }

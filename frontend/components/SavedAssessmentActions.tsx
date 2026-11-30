@@ -41,7 +41,7 @@ export function SavedAssessmentActions({
     try {
       await downloadAssessmentReport({ ...input, description: DESCRIPTION_NOT_SAVED }, result, simulated, undefined, signOff);
     } catch {
-      setError("The report could not be generated. Please try again.");
+      setError("The report could not be generated. Try again.");
     } finally {
       setDownloading(false);
     }

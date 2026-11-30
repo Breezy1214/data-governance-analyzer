@@ -1,7 +1,7 @@
 import type { AssessmentInput, AssessmentResult, Obligation, Recommendation, RiskLevel } from "@/lib/assessment";
 import { DATA_TYPE_LABELS, PURPOSE_LABELS, RISK_THRESHOLDS, hasObligations, subjectLocationText } from "@/lib/assessment";
 import {
-  BASED_ON_LABEL, EVERY_ASSESSMENT_LABEL, NOT_A_LEGAL_OPINION, OBLIGATIONS_HEADING, REFERENCE_HEADING, formatCheckedOn,
+  BASED_ON_LABEL, EVERY_ASSESSMENT_LABEL, OBLIGATIONS_HEADING, REFERENCE_HEADING, formatCheckedOn,
 } from "@/lib/report";
 import { LocalTime } from "./LocalTime";
 
@@ -241,18 +241,11 @@ export function ObligationsView({ input, result }: { input?: AssessmentInput; re
         </p>
       )}
       {required.length === 0 && recommended.length === 0 ? (
-        <p>
-          No documented assessment in catalog v{result.obligationsVersion} is triggered by these
-          answers. {NOT_A_LEGAL_OPINION}
-        </p>
+        <p>None triggered by these answers.</p>
       ) : <>
         <ObligationList heading="Required" items={required} />
         <ObligationList heading="Recommended" items={recommended} />
       </>}
-      <p className="method-note">
-        {result.obligationsDisclaimer} Obligations catalog v{result.obligationsVersion}; citations
-        checked {formatCheckedOn(result.obligationsCheckedOn)}.
-      </p>
     </div>
   );
 }

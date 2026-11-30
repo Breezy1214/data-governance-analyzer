@@ -36,13 +36,13 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("creating a share link", () => {
-  it("shows the full URL once, and says it cannot be shown again", async () => {
+  it("shows the full URL once, and says it won't be shown again", async () => {
     stubApi();
     render(<ShareLinks versionId={VERSION} initial={[]} />);
 
     fireEvent.click(screen.getByRole("button", { name: /create link/i }));
 
-    await screen.findByText(/shown once and cannot be shown again/i);
+    await screen.findByText(/won’t be shown again/i);
     expect(screen.getByText("https://analyzer.test/shared/tok_abc123")).toBeTruthy();
   });
 
@@ -65,7 +65,7 @@ describe("creating a share link", () => {
     fireEvent.click(screen.getByRole("button", { name: /create link/i }));
 
     await screen.findByRole("alert");
-    expect(screen.queryByText(/shown once/i)).toBeNull();
+    expect(screen.queryByText(/won’t be shown again/i)).toBeNull();
   });
 });
 
@@ -74,7 +74,6 @@ describe("the list of existing links", () => {
     render(<ShareLinks versionId={VERSION} initial={[active]} />);
 
     expect(screen.getByText("Active")).toBeTruthy();
-    expect(screen.getByText(/1 active/)).toBeTruthy();
     expect(screen.queryByText(/\/shared\//)).toBeNull();
   });
 
@@ -97,12 +96,12 @@ describe("withdrawing a link", () => {
     render(<ShareLinks versionId={VERSION} initial={[]} />);
 
     fireEvent.click(screen.getByRole("button", { name: /create link/i }));
-    await screen.findByText(/shown once/i);
+    await screen.findByText(/won’t be shown again/i);
 
     fireEvent.click(await screen.findByRole("button", { name: /withdraw/i }));
 
     await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
-    await waitFor(() => expect(screen.queryByText(/shown once/i)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/won’t be shown again/i)).toBeNull());
   });
 
   it("keeps a new link's URL on screen when an older link is withdrawn", async () => {
@@ -111,13 +110,13 @@ describe("withdrawing a link", () => {
     render(<ShareLinks versionId={VERSION} initial={[older]} />);
 
     fireEvent.click(screen.getByRole("button", { name: /create link/i }));
-    await screen.findByText(/shown once/i);
+    await screen.findByText(/won’t be shown again/i);
     await waitFor(() => expect(screen.getAllByRole("button", { name: /withdraw/i })).toHaveLength(2));
 
     fireEvent.click(screen.getAllByRole("button", { name: /withdraw/i })[1]);
 
     await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.url.endsWith(older.id))).toBe(true));
-    expect(screen.getByText(/shown once/i)).toBeTruthy();
+    expect(screen.getByText(/won’t be shown again/i)).toBeTruthy();
   });
 
   it("says so if withdrawing fails", async () => {

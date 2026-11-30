@@ -42,7 +42,7 @@ export function AuthenticatedAssessment({ session, reopened }: {
         if (current.user.id !== session.user.id) { expire(); return; }
         setError("");
       } catch {
-        if (!controller.signal.aborted) setError("Session check unavailable. Your work is still here; we will retry.");
+        if (!controller.signal.aborted) setError("Session check unavailable. Retrying.");
       } finally { checking = false; }
     };
     const storage = (event: StorageEvent) => { if (event.key === AUTH_EVENT) expire(); };

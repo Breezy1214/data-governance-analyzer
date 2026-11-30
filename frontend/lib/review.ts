@@ -54,7 +54,7 @@ export function approvalSignOff(status: AssessmentStatus, events: ReviewEvent[])
   return status === "approved" ? events.findLast((event) => event.to_status === "approved") : undefined;
 }
 
-const REVIEW_FAILED = "The change couldn't be saved. Please try again.";
+const REVIEW_FAILED = "The change couldn't be saved. Try again.";
 
 /** Resolves to null once saved, otherwise to the message to show. */
 export async function postReview(body: object): Promise<string | null> {

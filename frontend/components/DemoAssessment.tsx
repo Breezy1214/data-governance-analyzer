@@ -36,7 +36,7 @@ export function DemoAssessment() {
     keepDrafts={false}
     privacyStats={DEMO_STATS}
     intro={ScenarioPicker}
-    notice={<>Sample mode: nothing you enter here is saved. <Link href="/signup">Create an account</Link> to keep your results.</>}
+    notice={<>Nothing here is saved. <Link href="/signup">Create an account</Link> to keep results.</>}
     account={
       <div className="account-controls">
         <Link href="/login">Sign in</Link>

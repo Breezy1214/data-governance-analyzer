@@ -378,12 +378,6 @@ function summarise(item: Obligation) {
   };
 }
 
-export function exportProvenance(result: AssessmentResult): string {
-  const checked = result.obligationsCheckedOn ? `, citations checked ${formatCheckedOn(result.obligationsCheckedOn)}` : "";
-  return `Rules v${result.rulesVersion}, recommendations v${result.mappingVersion}, `
-    + `controls v${CONTROLS.version}${result.obligationsVersion ? `, obligations v${result.obligationsVersion}` : ""}${checked}.`;
-}
-
 export type ExportFormat = "pdf" | "docx" | "json";
 export type ExportKind = "dpia" | "cppa";
 

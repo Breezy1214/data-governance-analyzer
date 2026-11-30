@@ -56,11 +56,8 @@ export function PortfolioDashboard({
       <section className="card" aria-labelledby="portfolio-limit">
         <h2 id="portfolio-limit">Portfolio is too large to display</h2>
         <p role="alert">
-          This workspace exceeds the dashboard limit of {snapshot.versionLimit} shared versions.
-          Counts and trends are unavailable because showing only part of the history would be misleading.
-          Your saved assessments have not changed.
+          This workspace has more than {snapshot.versionLimit} shared versions, too many to chart.
         </p>
-        <p>Contact the application administrator for help reviewing this workspace.</p>
         <Link href="/reviews">Review shared assessments</Link>
       </section>
     );
@@ -68,10 +65,7 @@ export function PortfolioDashboard({
   return (
     <div className="step-panel portfolio">
       {demo && (
-        <p className="sample-note">
-          Demo workspace · Fictional examples with illustrative scores. No live
-          records are loaded or changed.
-        </p>
+        <p className="sample-note">Demo workspace · fictional examples</p>
       )}
       <section className="card" aria-labelledby="portfolio-filters">
         <h2 id="portfolio-filters">Find assessments</h2>
@@ -110,7 +104,6 @@ export function PortfolioDashboard({
               type="date"
               value={filters.from}
               aria-invalid={summary.invalidRange}
-              aria-describedby="portfolio-date-note"
               onChange={update("from")}
             />
           </label>
@@ -120,15 +113,10 @@ export function PortfolioDashboard({
               type="date"
               value={filters.to}
               aria-invalid={summary.invalidRange}
-              aria-describedby="portfolio-date-note"
               onChange={update("to")}
             />
           </label>
         </div>
-        <p id="portfolio-date-note" className="method-note">
-          Dates include both endpoints and refer to the latest shared version
-          (UTC).
-        </p>
         {summary.invalidRange && (
           <p role="alert" className="error">
             The start date must be on or before the end date.
@@ -179,10 +167,6 @@ export function PortfolioDashboard({
       </section>
       <section className="card" aria-labelledby="portfolio-risks">
         <h2 id="portfolio-risks">Most common risk factors</h2>
-        <p className="method-note">
-          Counted once per assessment in the filtered list, using its latest
-          shared version. Different scoring-rule versions are kept separate.
-        </p>
         {summary.factors.length ? (
           <ol className="portfolio-factors">
             {summary.factors.map((f) => (
@@ -203,10 +187,7 @@ export function PortfolioDashboard({
       <section className="card" aria-labelledby="portfolio-assessments">
         <h2 id="portfolio-assessments">Assessments and review dates</h2>
         <p className="method-note">
-          Reminders are {snapshot.reviewIntervalDays} days after the latest
-          shared assessment was saved; due-soon means within 30 days. This is an
-          operational schedule, not a legal deadline. Snapshot:{" "}
-          {snapshot.asOf.slice(0, 10)} (UTC).
+          Reviews are due {snapshot.reviewIntervalDays} days after the latest shared version.
         </p>
         {summary.projects.length ? (
           <div
@@ -262,18 +243,13 @@ export function PortfolioDashboard({
         ) : (
           <p>
             {summary.total
-              ? "No assessments match these filters. Clear filters to see the workspace again."
+              ? "No assessments match these filters."
               : "No assessments have been shared with this workspace yet."}
           </p>
         )}
       </section>
       <section className="card" aria-labelledby="portfolio-trends">
         <h2 id="portfolio-trends">Risk trends across reassessments</h2>
-        <p className="method-note">
-          History includes shared versions in this workspace only. Filters
-          choose projects by their latest version; each selected project keeps
-          its full visible history.
-        </p>
         {trends.map(({ latest, history }) => {
             const delta = latest.score - history[0].score;
             const changedRules =
@@ -289,8 +265,7 @@ export function PortfolioDashboard({
                 </summary>
                 {changedRules && (
                   <p className="sample-note">
-                    Scoring rules changed between versions. The score difference
-                    may reflect rule changes as well as new answers.
+                    Scoring rules changed between these versions.
                   </p>
                 )}
                 <div className="portfolio-table-scroll">

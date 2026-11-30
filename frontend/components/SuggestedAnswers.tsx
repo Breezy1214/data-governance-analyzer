@@ -40,18 +40,9 @@ export function SuggestedAnswers({ description, suggestions, resolved, onAccept,
   const open = suggestions.filter((item) => !resolved.has(item.field));
   if (open.length === 0) return null;
 
-  const strong = open.filter((item) => item.strength === "strong").length;
   return (
     <div className="card drafts">
-      <div className="outcome-head">
-        <h3 className="card-title">Drafted from your description</h3>
-        <span className="outcome-counts">{open.length} to confirm</span>
-      </div>
-      <p className="lede">
-        Read each one before you accept it. Nothing here is used until you do, and your
-        description stays in this browser — it is never uploaded.
-        {strong > 0 && ` ${strong} came from wording that states the answer outright.`}
-      </p>
+      <h3 className="card-title">Drafted from your description</h3>
       <div className="draft-actions">
         <button type="button" className="secondary" onClick={() => onAcceptAll(open)}>
           Accept all {open.length}

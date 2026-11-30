@@ -130,14 +130,14 @@ export async function extractDocumentText(file: File): Promise<ImportedDocument>
     extracted = await (kind === "pdf" ? readPdf(file) : kind === "docx" ? readDocx(file) : readText(file));
   } catch {
     // Never surface the parser's own error: it can quote file contents.
-    throw new DocumentImportError("That file could not be read. It may be protected or damaged—try another, or type the description instead.");
+    throw new DocumentImportError("That file could not be read. Try another, or type the description instead.");
   }
 
   const text = tidy(extracted.raw);
   if (!text) {
     throw new DocumentImportError(
       kind === "pdf"
-        ? "No text could be read from that PDF. Scanned documents are not supported yet—type the description instead."
+        ? "No text could be read from that PDF. Scanned documents aren’t supported."
         : "No text could be read from that file. Type the description instead.",
     );
   }
