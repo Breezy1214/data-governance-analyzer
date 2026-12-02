@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Icon } from "@/components/Icons";
 import { PortfolioDashboard } from "@/components/PortfolioDashboard";
 import { RegisterShell } from "@/components/RegisterShell";
 import { loadPortfolio } from "@/lib/portfolio-server";
@@ -33,37 +34,44 @@ export default async function PortfolioPage({
         : null,
     };
   });
+  const selectedId = data.portfolio?.workspace.id;
   return (
     <RegisterShell
       email={session.user.email}
       section="Portfolio"
       current="/portfolio"
       title="Assessment portfolio"
+      intro={data.portfolio?.workspace.name}
     >
-      <nav className="portfolio-workspaces" aria-label="Portfolio workspace">
-        {data.workspaces.map((w) => (
-          <Link
-            key={w.id}
-            className={data.portfolio?.workspace.id === w.id ? "primary" : "secondary"}
-            aria-current={data.portfolio?.workspace.id === w.id ? "page" : undefined}
-            href={`/portfolio?workspace=${encodeURIComponent(w.id)}`}
-          >
-            {w.name}
-          </Link>
-        ))}
-      </nav>
-      {data.portfolio ? (
-        <PortfolioDashboard key={data.portfolio.workspace.id} snapshot={data.portfolio.snapshot} />
-      ) : (
-        <div className="card">
-          <h2>No portfolio workspace available</h2>
-          <p>You need a reviewer or admin role in a workspace.</p>
-          <Link href="/reviews">Manage workspace membership</Link>
-        </div>
-      )}
-      <p>
-        <Link href="/demo/portfolio">Explore a fictional demo portfolio</Link>
-      </p>
+      <div className="step-panel">
+        {data.workspaces.length > 1 && (
+          <nav className="portfolio-workspaces" aria-label="Portfolio workspace">
+            {data.workspaces.map((w) => (
+              <Link
+                key={w.id}
+                className={w.id === selectedId ? "primary" : "secondary"}
+                aria-current={w.id === selectedId ? "page" : undefined}
+                href={`/portfolio?workspace=${encodeURIComponent(w.id)}`}
+              >
+                {w.name}
+              </Link>
+            ))}
+          </nav>
+        )}
+        {data.portfolio ? (
+          <PortfolioDashboard key={data.portfolio.workspace.id} snapshot={data.portfolio.snapshot} />
+        ) : (
+          <div className="card register-empty">
+            <span className="empty-icon"><Icon name="grid" size={24} /></span>
+            <h2>No portfolio workspace available</h2>
+            <p>You need a reviewer or admin role in a workspace.</p>
+            <div className="actions">
+              <Link className="primary" href="/reviews">Manage workspaces</Link>
+              <Link className="secondary" href="/demo/portfolio">Demo portfolio</Link>
+            </div>
+          </div>
+        )}
+      </div>
     </RegisterShell>
   );
 }

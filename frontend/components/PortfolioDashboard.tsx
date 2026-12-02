@@ -54,7 +54,7 @@ export function PortfolioDashboard({
   if (snapshot.limitExceeded) {
     return (
       <section className="card" aria-labelledby="portfolio-limit">
-        <h2 id="portfolio-limit">Portfolio is too large to display</h2>
+        <h2 className="card-title" id="portfolio-limit">Portfolio is too large to display</h2>
         <p role="alert">
           This workspace has more than {snapshot.versionLimit} shared versions.
         </p>
@@ -63,12 +63,9 @@ export function PortfolioDashboard({
     );
   }
   return (
-    <div className="step-panel portfolio">
-      {demo && (
-        <p className="sample-note">Demo workspace · fictional examples</p>
-      )}
+    <div className="portfolio">
       <section className="card" aria-labelledby="portfolio-filters">
-        <h2 id="portfolio-filters">Find assessments</h2>
+        <h2 className="card-title" id="portfolio-filters">Find assessments</h2>
         <div className="portfolio-filters">
           <label>
             Owner email
@@ -150,12 +147,12 @@ export function PortfolioDashboard({
           <div className="card" data-risk={level.toLowerCase()} key={level}>
             <h2 className="risk-label">{riskLevelText(level)}</h2>
             <strong className="portfolio-count">{summary.risks[level]}</strong>
-            <span> assessments</span>
+            <span> {summary.risks[level] === 1 ? "assessment" : "assessments"}</span>
           </div>
         ))}
       </section>
       <section className="card" aria-labelledby="portfolio-status">
-        <h2 id="portfolio-status">Review status</h2>
+        <h2 className="card-title" id="portfolio-status">Review status</h2>
         <dl className="portfolio-statuses">
           {Object.entries(STATUS_LABELS).map(([key, label]) => (
             <div key={key}>
@@ -166,17 +163,19 @@ export function PortfolioDashboard({
         </dl>
       </section>
       <section className="card" aria-labelledby="portfolio-risks">
-        <h2 id="portfolio-risks">Most common risk factors</h2>
+        <h2 className="card-title" id="portfolio-risks">Most common risk factors</h2>
         {summary.factors.length ? (
-          <ol className="portfolio-factors">
+          <ol className="factor-list">
             {summary.factors.map((f) => (
               <li key={f.key}>
-                <span>
-                  {f.label} <small>(rules {f.rulesVersion})</small>
-                </span>
-                <strong>
-                  {f.count} of {summary.projects.length}
-                </strong>
+                <div>
+                  <span>
+                    {f.label} <small>(rules {f.rulesVersion})</small>
+                  </span>
+                  <b>
+                    {f.count} of {summary.projects.length}
+                  </b>
+                </div>
               </li>
             ))}
           </ol>
@@ -185,7 +184,7 @@ export function PortfolioDashboard({
         )}
       </section>
       <section className="card" aria-labelledby="portfolio-assessments">
-        <h2 id="portfolio-assessments">Assessments and review dates</h2>
+        <h2 className="card-title" id="portfolio-assessments">Assessments and review dates</h2>
         <p className="method-note">
           Reviews are due {snapshot.reviewIntervalDays} days after the latest shared version.
         </p>
@@ -228,7 +227,7 @@ export function PortfolioDashboard({
                       <Risk entry={v} />
                     </td>
                     <td>{STATUS_LABELS[v.status]}</td>
-                    <td>{v.savedAt.slice(0, 10)}</td>
+                    <td className="register-saved">{v.savedAt.slice(0, 10)}</td>
                     <td>
                       <span className={due.days < 0 ? "portfolio-overdue" : ""}>
                         {due.label}
@@ -249,7 +248,7 @@ export function PortfolioDashboard({
         )}
       </section>
       <section className="card" aria-labelledby="portfolio-trends">
-        <h2 id="portfolio-trends">Risk trends across reassessments</h2>
+        <h2 className="card-title" id="portfolio-trends">Risk trends across reassessments</h2>
         {trends.map(({ latest, history }) => {
             const delta = latest.score - history[0].score;
             const changedRules =
@@ -268,33 +267,31 @@ export function PortfolioDashboard({
                     Scoring rules changed between these versions.
                   </p>
                 )}
-                <div className="portfolio-table-scroll">
-                  <table className="register-table">
-                    <caption>
-                      Score history for {assessmentTitle(latest)}
-                    </caption>
-                    <thead>
-                      <tr>
-                        <th scope="col">Version</th>
-                        <th scope="col">Saved (UTC)</th>
-                        <th scope="col">Risk score</th>
-                        <th scope="col">Scoring rules</th>
+                <table className="register-table">
+                  <caption className="sr-only">
+                    Score history for {assessmentTitle(latest)}
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Version</th>
+                      <th scope="col">Saved (UTC)</th>
+                      <th scope="col">Risk score</th>
+                      <th scope="col">Scoring rules</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {history.map((v) => (
+                      <tr key={v.id}>
+                        <th scope="row">{v.version}</th>
+                        <td>{v.savedAt.slice(0, 10)}</td>
+                        <td>
+                          <Risk entry={v} />
+                        </td>
+                        <td>{v.rulesVersion}</td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {history.map((v) => (
-                        <tr key={v.id}>
-                          <th scope="row">{v.version}</th>
-                          <td>{v.savedAt.slice(0, 10)}</td>
-                          <td>
-                            <Risk entry={v} />
-                          </td>
-                          <td>{v.rulesVersion}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                    ))}
+                  </tbody>
+                </table>
               </details>
             );
           })}
