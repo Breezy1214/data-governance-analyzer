@@ -260,7 +260,7 @@ export function AssessmentRecord({ input, result, description = input.descriptio
     <details className="summary card">
       <summary>Assessment record</summary>
       <dl>
-        <div><dt>Use case</dt><dd>{description}</dd></div>
+        {description && <div><dt>Use case</dt><dd>{description}</dd></div>}
         <div><dt>Data</dt><dd>{input.dataTypes.map((item) => DATA_TYPE_LABELS[item]).join(", ")}</dd></div>
         <div><dt>Purpose</dt><dd>{PURPOSE_LABELS[input.purpose]}</dd></div>
         {input.subjectLocations.length > 0 && (

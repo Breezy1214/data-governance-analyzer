@@ -159,7 +159,7 @@ export type Prefill = (input: AssessmentInput, label: string) => void;
 
 export function AssessmentWizard({
   account, draftOwner, onUnauthorized, endpointFor, simulationEndpoint = SIMULATIONS_ENDPOINT, keepDrafts = true,
-  privacyStats = PRIVACY_STATS, intro: Intro, initialInput = EMPTY_INPUT, notice,
+  privacyStats = PRIVACY_STATS, intro: Intro, initialInput = EMPTY_INPUT, reopened = false, notice,
 }: {
   account?: React.ReactNode;
   draftOwner?: string;
@@ -175,11 +175,14 @@ export function AssessmentWizard({
   intro?: React.ComponentType<{ prefill: Prefill }>;
   /** Answers to start from, such as a saved assessment being re-assessed or duplicated. */
   initialInput?: DraftInput;
+  /** Opens a saved assessment's answers on the questions, where the description it never stored is optional. */
+  reopened?: boolean;
   notice?: React.ReactNode;
 } = {}) {
-  const [step, setStep] = useState<Step>(0);
+  const firstStep: Step = reopened ? 1 : 0;
+  const [step, setStep] = useState<Step>(firstStep);
   const [sample, setSample] = useState<string | null>(null);
-  const [maxReached, setMaxReached] = useState(0);
+  const [maxReached, setMaxReached] = useState<number>(firstStep);
   const [input, setInput] = useState<DraftInput>(initialInput);
   const [result, setResult] = useState<AssessmentResult | null>(null);
   // Undefined when this endpoint never saves, null when saving failed.
@@ -228,8 +231,8 @@ export function AssessmentWizard({
     setSaved(undefined);
     setSavedTo(undefined);
     setSample(null);
-    setStep(0);
-    setMaxReached(0);
+    setStep(firstStep);
+    setMaxReached(firstStep);
     setError(null);
     setReportError(null);
     setImportStatus(null);
@@ -237,7 +240,7 @@ export function AssessmentWizard({
     setDrafts([]);
     setResolvedDrafts(new Set());
     if (keepDrafts) clearDraft();
-  }, [cancelPendingWork, keepDrafts, initialInput]);
+  }, [cancelPendingWork, keepDrafts, initialInput, firstStep]);
 
   useEffect(() => {
     if (!keepDrafts) return;
@@ -321,14 +324,15 @@ export function AssessmentWizard({
     cancelPendingWork();
     setConfirmingReset(false);
     // Results are only reached through assess, so the description is the gate a person can hit here.
-    if (reachableStep(nextStep, input, scored) < nextStep) {
+    if (reachableStep(nextStep, input, scored, reopened) < nextStep) {
       setError(validateDescription(input.description));
       return;
     }
     setError(null);
     // Draft on the way into the questions, so the text is read once rather than on
-    // every keystroke. A sample scenario arrives already answered and needs no drafting.
-    if (nextStep === 1 && step === 0 && !sample) {
+    // every keystroke. A sample scenario arrives already answered and needs no drafting, and a
+    // blank description (a reopened assessment) would only draft "Not sure" over saved answers.
+    if (nextStep === 1 && step === 0 && !sample && input.description.trim()) {
       setDrafts(suggestAnswers(input.description));
       setResolvedDrafts(new Set());
     }
@@ -459,6 +463,7 @@ export function AssessmentWizard({
     flushSync(() => setConfirmingReset(false));
     startOverButton.current?.focus();
   };
+  const openingNotice = notice && step === firstStep && <p className="sample-note">{notice}</p>;
   const progress = ((step + 1) / STEPS.length) * 100;
   const stats = statsFor(step, input, result, privacyStats);
   const renderChoice = (field: ChoiceField) => (
@@ -527,7 +532,7 @@ export function AssessmentWizard({
           {step === 0 && (
             <div className="step-panel">
               <h2 ref={mainHeading} tabIndex={-1}>What are you proposing?</h2>
-              {notice && <p className="sample-note">{notice}</p>}
+              {openingNotice}
               {Intro && <Intro prefill={prefill} />}
               <div className="card">
                 <label className="text-field" htmlFor="description">
@@ -604,6 +609,7 @@ export function AssessmentWizard({
           {step === 1 && (
             <div className="step-panel">
               <h2 ref={mainHeading} tabIndex={-1}>How will the data be handled?</h2>
+              {openingNotice}
               {sample && <p className="sample-note">Sample: {sample}</p>}
 
               <SuggestedAnswers

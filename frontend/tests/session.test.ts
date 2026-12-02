@@ -143,6 +143,13 @@ describe("session-scoped draft storage", () => {
       expect(reachableStep(0, completeInput, assessmentResult)).toBe(0);
     });
 
+    it("lets a reopened assessment reach its questions without the description it never saved", () => {
+      const reopened = { ...completeInput, description: "" };
+      expect(reachableStep(1, reopened, null)).toBe(0);
+      expect(reachableStep(1, reopened, null, true)).toBe(1);
+      expect(reachableStep(1, { ...reopened, description: "short" }, null, true)).toBe(0);
+    });
+
     it("expires a saved result with the draft", () => {
       saveDraft({ input: completeInput, step: 2, result: assessmentResult }, session, 0);
       expect(loadSession(session, IDLE_TIMEOUT_MS)).toBeNull();

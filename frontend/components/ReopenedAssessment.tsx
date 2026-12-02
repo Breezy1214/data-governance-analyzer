@@ -8,12 +8,11 @@ export async function ReopenedAssessment({ page, mode }: { page: AssessmentPageP
   const { session, selected, latest, isOwner } = await loadAssessmentPage(page);
   if (!isOwner) notFound();
   const title = assessmentTitle(selected.input);
-  const notice = mode === "reassess"
-    ? <>Re-assessing “{title}”. The result is saved as version {latest.version + 1}.</>
-    : <>Copy of “{title}” (version {selected.version}).</>;
   return <AuthenticatedAssessment session={session} reopened={{
     input: selected.input,
     saveTo: mode === "reassess" ? selected.assessmentId : null,
-    notice: <>{notice} Descriptions aren’t saved, so describe the use case again.</>,
+    notice: mode === "reassess"
+      ? <>Re-assessing “{title}”. The result is saved as version {latest.version + 1}.</>
+      : <>Copy of “{title}” (version {selected.version}).</>,
   }} />;
 }

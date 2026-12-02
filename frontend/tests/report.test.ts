@@ -36,6 +36,12 @@ describe("report model", () => {
     expect(useCase).toEqual({ heading: "Use case", kind: "paragraph", body: "Share [email]'s history with the partner." });
   });
 
+  it("leaves out the use case when a re-assessment had no description", () => {
+    const headings = buildReportModel({ ...input, description: "" }, result).sections.map((section) => section.heading);
+    expect(headings).not.toContain("Use case");
+    expect(headings[0]).toBe("Questionnaire responses");
+  });
+
   it("reports the same score, level, and rules version shown in the app", () => {
     expect(flat).toContain(`${result.score} out of 100`);
     expect(flat).toContain(result.level);

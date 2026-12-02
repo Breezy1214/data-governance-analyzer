@@ -71,7 +71,7 @@ export function AuthenticatedAssessment({ session, reopened }: {
       ? <main className="auth-page"><p role="status">Assessment locked.</p>
           <button className="secondary" onClick={logout}>Retry sign out</button></main>
       : <AssessmentWizard draftOwner={session.user.id} onUnauthorized={expire}
-          initialInput={reopened?.input} notice={reopened?.notice}
+          initialInput={reopened?.input} reopened={Boolean(reopened)} notice={reopened?.notice}
           // Results become versions of the assessment last saved here, or of the reopened one.
           endpointFor={(savedTo) => {
             const target = savedTo ?? reopened?.saveTo;
