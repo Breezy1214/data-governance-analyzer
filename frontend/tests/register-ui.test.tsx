@@ -16,6 +16,7 @@ vi.mock("../lib/review-server", () => ({
 import { AssessmentWizard } from "../components/AssessmentWizard";
 import { AuthenticatedAssessment } from "../components/AuthenticatedAssessment";
 import { DemoAssessment } from "../components/DemoAssessment";
+import { ReopenedAssessment } from "../components/ReopenedAssessment";
 import { SavedAssessmentActions } from "../components/SavedAssessmentActions";
 import MyAssessments from "../app/assessments/page";
 import LoadingAssessments from "../app/assessments/loading";
@@ -42,10 +43,18 @@ function savedResponse(saved: unknown) {
   return Response.json({ ...assessmentResult, saved });
 }
 
-async function assessFromQuestions() {
-  fireEvent.click(screen.getByRole("button", { name: /continue/i }));
+function pageProps(searchParams: { version?: string } = {}) {
+  return { params: Promise.resolve({ id: ID }), searchParams: Promise.resolve(searchParams) };
+}
+
+async function assessRisk() {
   fireEvent.click(screen.getByRole("button", { name: /assess risk/i }));
   await screen.findByRole("heading", { level: 2, name: /high risk/i });
+}
+
+async function assessFromQuestions() {
+  fireEvent.click(screen.getByRole("button", { name: /continue/i }));
+  await assessRisk();
 }
 
 beforeEach(() => { sessionStorage.clear(); });
@@ -83,7 +92,7 @@ describe("saving from the wizard", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<AuthenticatedAssessment session={session} reopened={{ input: completeInput, saveTo: null, notice: "" }} />);
 
-    await assessFromQuestions();
+    await assessRisk();
     const status = screen.getByText(/saved to/i);
     expect(status.textContent).toBe("Saved to My assessments as version 1.");
     expect(within(status).getByRole("link").getAttribute("href")).toBe(`/assessments/${ID}?version=1`);
@@ -122,19 +131,43 @@ describe("saving from the wizard", () => {
     expect(screen.queryByRole("link", { name: /my assessments/i })).toBeNull();
   });
 
-  it("re-assesses a saved assessment into its next version, starting from its answers", async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(savedResponse({ assessmentId: ID, version: 3 }));
-    vi.stubGlobal("fetch", fetchMock);
-    render(<AuthenticatedAssessment session={session}
-      reopened={{ input: { ...completeInput, description: "" }, saveTo: ID, notice: "Re-assessing from version 2." }} />);
+  describe("re-assessing a saved version", () => {
+    const stored = { ...version(1), input: { ...version(1).input, participants: "internal" as const } };
+    const reassess = async () => {
+      pages.loadAssessmentPage.mockResolvedValue({ session, versions: [stored, version(2)], selected: stored, latest: version(2), isOwner: true });
+      return render(await ReopenedAssessment({ page: pageProps({ version: "1" }), mode: "reassess" }));
+    };
 
-    expect(screen.getByText("Re-assessing from version 2.")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText(/use-case description/i), { target: { value: completeInput.description } });
-    await assessFromQuestions();
-    expect(fetchMock.mock.calls[0][0]).toBe(`/api/assessments/${ID}/versions`);
-    expect(screen.getByText(/as version 3/)).toBeTruthy();
-    // A reopened assessment never replaces the draft kept in this tab.
-    expect(sessionStorage.getItem(DRAFT_KEY)).toBeNull();
+    it("opens on that version's answers and saves an edited answer as the assessment's next version", async () => {
+      sessionStorage.setItem(DRAFT_KEY, "another assessment's draft");
+      const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(savedResponse({ assessmentId: ID, version: 3 }));
+      vi.stubGlobal("fetch", fetchMock);
+      await reassess();
+
+      expect(screen.getByRole("heading", { level: 2, name: /how will the data be handled/i })).toBeTruthy();
+      expect(screen.getByText(/saved as version 3/)).toBeTruthy();
+      expect(screen.getByRole<HTMLInputElement>("radio", { name: "Internal teams only" }).checked).toBe(true);
+
+      fireEvent.click(screen.getByRole("radio", { name: "Several outside organizations" }));
+      await assessRisk();
+      expect(screen.getByText(/saved to/i).textContent).toBe("Saved to My assessments as version 3.");
+
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(url).toBe(`/api/assessments/${ID}/versions`);
+      expect(JSON.parse(String(init?.body))).toEqual({
+        schemaVersion: "3.1", ...toScoringPayload({ ...stored.input, participants: "multiplePartners" }),
+      });
+      expect(sessionStorage.getItem(DRAFT_KEY)).toBe("another assessment's draft");
+    });
+
+    it("still screens a description typed into it", async () => {
+      await reassess();
+      fireEvent.click(screen.getByRole("button", { name: /back/i }));
+      fireEvent.change(screen.getByLabelText(/use-case description/i), { target: { value: "Share jane.doe@example.com with a partner." } });
+      fireEvent.click(screen.getByRole("button", { name: /continue/i }));
+      expect(screen.getByRole("alert").textContent).toMatch(/email/i);
+      expect(screen.queryByRole("heading", { level: 2, name: /how will the data be handled/i })).toBeNull();
+    });
   });
 });
 
@@ -220,7 +253,7 @@ describe("My assessments", () => {
 });
 
 describe("a saved assessment", () => {
-  const props = { params: Promise.resolve({ id: ID }), searchParams: Promise.resolve({}) };
+  const props = pageProps();
 
   it("shows the saved result, its versions and what was not saved", async () => {
     const versions = [version(1), version(2)];

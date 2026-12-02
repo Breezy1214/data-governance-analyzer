@@ -331,6 +331,7 @@ function applyCrossFieldRules(out: Suggestion[], text: string): void {
 
 export function suggestAnswers(source: string): Suggestion[] {
   const text = source.slice(0, MAX_SCAN_LENGTH);
+  if (!text.trim()) return [];
   const out: Suggestion[] = [];
 
   const dataTypes = suggestDataTypes(text);

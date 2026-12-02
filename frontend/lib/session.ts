@@ -21,9 +21,12 @@ const LEGACY_KEYS = ["governance-assessment-draft-v1"];
 
 export type Step = 0 | 1 | 2 | 3;
 
-/** The furthest screen these answers can show: the questions need a valid description, and the results need a result. */
-export function reachableStep(requested: Step, input: DraftInput, result: AssessmentResult | null): Step {
-  const ceiling: Step = validateDescription(input.description) !== null ? 0 : result ? 3 : 1;
+/** The furthest screen these answers can show: the questions need a valid (or, when allowed, blank) description, and the results need a result. */
+export function reachableStep(
+  requested: Step, input: DraftInput, result: AssessmentResult | null, blankDescriptionAllowed = false,
+): Step {
+  const blank = blankDescriptionAllowed && input.description.trim() === "";
+  const ceiling: Step = !blank && validateDescription(input.description) !== null ? 0 : result ? 3 : 1;
   return Math.min(requested, ceiling) as Step;
 }
 

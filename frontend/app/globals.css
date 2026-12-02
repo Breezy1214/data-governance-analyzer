@@ -258,7 +258,7 @@ textarea::placeholder { color: var(--muted); }
 .workspace-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 10px; background: var(--fill); }
 .account-id { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--muted); font-size: 13px; }
 .account-id button { min-height: 36px; padding: 0 12px; }
-.disclosure > :not(summary) { margin: 12px 0 0; }
+:is(.disclosure, .portfolio-trend) > :not(summary) { margin: 12px 0 0; }
 .role-guide { display: grid; gap: 10px; }
 .role-guide > div { display: grid; grid-template-columns: 90px 1fr; gap: 12px; }
 .role-guide dt { font-weight: 600; }
@@ -572,8 +572,8 @@ footer { display: flex; justify-content: space-between; align-items: center; gap
   :is(.primary, .secondary, .destructive)[aria-busy="true"]::before, .skeleton { animation: none; }
 }
 
-.portfolio { min-width: 0; }
-.portfolio-workspaces { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+.portfolio { display: grid; gap: 18px; min-width: 0; }
+.portfolio-workspaces { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
 .portfolio-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .portfolio-filters label { display: grid; gap: 8px; font-weight: 600; }
 .portfolio-filters input { min-height: 48px; padding: 0 14px; }
@@ -583,17 +583,20 @@ footer { display: flex; justify-content: space-between; align-items: center; gap
 .portfolio-statuses { display: flex; flex-wrap: wrap; gap: 24px; }
 .portfolio-statuses dt { color: var(--muted); }
 .portfolio-statuses dd { font-size: 24px; margin: 4px 0 0; font-weight: 600; }
-.portfolio-factors { padding-left: 24px; }
-.portfolio-factors li { padding: 10px 0; border-bottom: 1px solid var(--line); }
-.portfolio-factors strong { white-space: nowrap; margin-left: 16px; }
 .portfolio-table-scroll { max-width: 100%; overflow-x: auto; }
-.portfolio-table-scroll table { min-width: 640px; }
 .portfolio-overdue { color: var(--danger); font-weight: 700; }
+.portfolio .risk-label { white-space: nowrap; }
 .portfolio-trend { border-top: 1px solid var(--line); padding: 16px 0; }
 .portfolio-trend summary { cursor: pointer; line-height: 1.6; }
-@media (max-width: 760px) {
+.portfolio .card-title + .method-note:not(:last-child) { margin: -8px 0 16px; }
+@media (max-width: 1180px) {
   .portfolio-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
   .portfolio-counts { gap: 8px; }
+}
+@media (min-width: 561px) {
+  .portfolio-table-scroll table { min-width: 640px; }
 }
 @media (max-width: 440px) {
   .portfolio-filters, .portfolio-counts { grid-template-columns: 1fr; }
