@@ -330,9 +330,8 @@ export function AssessmentWizard({
     }
     setError(null);
     // Draft on the way into the questions, so the text is read once rather than on
-    // every keystroke. A sample scenario arrives already answered and needs no drafting, and a
-    // blank description (a reopened assessment) would only draft "Not sure" over saved answers.
-    if (nextStep === 1 && step === 0 && !sample && input.description.trim()) {
+    // every keystroke. A sample scenario arrives already answered and needs no drafting.
+    if (nextStep === 1 && step === 0 && !sample) {
       setDrafts(suggestAnswers(input.description));
       setResolvedDrafts(new Set());
     }

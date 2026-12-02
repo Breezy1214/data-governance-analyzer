@@ -57,6 +57,10 @@ describe("drafting a whole scenario", () => {
     return got !== want;
   };
 
+  it("drafts nothing from a blank description, such as a re-assessment's", () => {
+    expect(suggestAnswers("  ")).toEqual([]);
+  });
+
   it.each(scenarios.map((s) => [s.id, s] as const))(
     "%s never states an answer that contradicts the intended one",
     (_id, scenario) => {
