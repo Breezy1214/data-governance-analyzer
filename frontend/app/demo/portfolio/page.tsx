@@ -15,14 +15,15 @@ export default function DemoPortfolioPage() {
       section="Demo portfolio"
       title="Assessment portfolio"
     >
-      <p>
-        <Link href="/demo">Try the questionnaire demo</Link> ·{" "}
-        <Link href="/portfolio">Open your workspace portfolio</Link>
-      </p>
-      <PortfolioDashboard
-        snapshot={demoPortfolio(new Date().toISOString())}
-        demo
-      />
+      <div className="step-panel">
+        <p className="sample-note">
+          Fictional examples. <Link href="/demo">Try a sample assessment</Link>
+        </p>
+        <PortfolioDashboard
+          snapshot={demoPortfolio(new Date().toISOString())}
+          demo
+        />
+      </div>
     </RegisterShell>
   );
 }
