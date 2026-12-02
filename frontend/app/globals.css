@@ -573,7 +573,6 @@ footer { display: flex; justify-content: space-between; align-items: center; gap
 }
 
 .portfolio { display: grid; gap: 18px; min-width: 0; }
-.portfolio > p { margin: 0; }
 .portfolio-workspaces { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
 .portfolio-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .portfolio-filters label { display: grid; gap: 8px; font-weight: 600; }
@@ -589,9 +588,11 @@ footer { display: flex; justify-content: space-between; align-items: center; gap
 .portfolio .risk-label { white-space: nowrap; }
 .portfolio-trend { border-top: 1px solid var(--line); padding: 16px 0; }
 .portfolio-trend summary { cursor: pointer; line-height: 1.6; }
-.portfolio .card-title + .method-note { margin: -8px 0 16px; }
-@media (max-width: 760px) {
+.portfolio .card-title + .method-note:not(:last-child) { margin: -8px 0 16px; }
+@media (max-width: 1180px) {
   .portfolio-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
   .portfolio-counts { gap: 8px; }
 }
 @media (min-width: 561px) {

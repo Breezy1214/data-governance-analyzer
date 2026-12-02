@@ -130,6 +130,10 @@ export function PortfolioDashboard({
             <span className="choice-mark" aria-hidden="true" />
             Overdue only
           </label>
+          <span className="method-note" role="status" aria-live="polite">
+            Showing {summary.projects.length} of {summary.total} assessments ·{" "}
+            {summary.overdue} overdue
+          </span>
           <button
             className="secondary"
             onClick={() => setFilters(EMPTY_FILTERS)}
@@ -138,10 +142,6 @@ export function PortfolioDashboard({
           </button>
         </div>
       </section>
-      <p role="status" aria-live="polite">
-        Showing {summary.projects.length} of {summary.total} assessments ·{" "}
-        {summary.overdue} overdue
-      </p>
       <section className="portfolio-counts" aria-label="Risk counts">
         {RISK_LEVELS.map((level) => (
           <div className="card" data-risk={level.toLowerCase()} key={level}>
@@ -180,7 +180,7 @@ export function PortfolioDashboard({
             ))}
           </ol>
         ) : (
-          <p>No contributing risk factors in this selection.</p>
+          <p className="method-note">No contributing risk factors in this selection.</p>
         )}
       </section>
       <section className="card" aria-labelledby="portfolio-assessments">
@@ -240,7 +240,7 @@ export function PortfolioDashboard({
             </table>
           </div>
         ) : (
-          <p>
+          <p className="method-note">
             {summary.total
               ? "No assessments match these filters."
               : "No assessments have been shared with this workspace yet."}
@@ -296,7 +296,7 @@ export function PortfolioDashboard({
             );
           })}
         {!trends.length && (
-          <p>No reassessment history in this selection yet.</p>
+          <p className="method-note">No reassessment history in this selection yet.</p>
         )}
       </section>
     </div>
