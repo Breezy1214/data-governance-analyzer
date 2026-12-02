@@ -148,7 +148,6 @@ export function buildReportModel(
   signOff?: ReviewEvent,
 ): ReportModel {
   const sections: ReportSection[] = [
-    { heading: "Use case", kind: "paragraph", body: redactSensitiveData(input.description).trim() },
     {
       heading: "Questionnaire responses",
       kind: "pairs",
@@ -190,6 +189,9 @@ export function buildReportModel(
       items: result.recommendations.map(recommendationText),
     },
   ];
+
+  const useCase = redactSensitiveData(input.description).trim();
+  if (useCase) sections.unshift({ heading: "Use case", kind: "paragraph", body: useCase });
 
   if (result.limitations.length) {
     sections.push({
